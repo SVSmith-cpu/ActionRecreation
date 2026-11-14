@@ -1,0 +1,2 @@
+[functions.service-image]
+verify_jwt = false
