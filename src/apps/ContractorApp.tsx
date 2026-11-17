@@ -205,7 +205,7 @@ export function ContractorApp({ onOpenRole }: ContractorAppProps) {
           <div className="flex items-center gap-2">
             <Building2 size={22} />
             <div>
-              <h1 className="text-lg font-bold leading-tight">Кабинет подрядчика</h1>
+              <h1 className="text-lg font-bold leading-tight">Кабинет контрагента</h1>
               <p className="text-[11px] text-amber-100">{me?.company_name}</p>
             </div>
           </div>
@@ -245,7 +245,7 @@ export function ContractorApp({ onOpenRole }: ContractorAppProps) {
               <div className="flex items-center gap-3">
                 <QrCode className="text-amber-500" size={24} />
                 <div>
-                  <p className="text-sm font-semibold text-slate-900">QR-код подрядчика</p>
+                  <p className="text-sm font-semibold text-slate-900">QR-код контрагента</p>
                   <p className="text-xs text-slate-400">Пользователи сканируют его, чтобы оценить услугу</p>
                 </div>
               </div>

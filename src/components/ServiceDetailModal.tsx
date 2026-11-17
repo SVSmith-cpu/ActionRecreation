@@ -31,7 +31,7 @@ export function ServiceDetailModal({ service, contractor, onClose, onRated }: Se
       setScanError(null);
       setRateOpen(true);
     } else {
-      setScanError('QR-код не совпадает с QR-кодом подрядчика этой услуги. Попросите подрядчика показать код ещё раз.');
+      setScanError('QR-код не совпадает с QR-кодом контрагента этой услуги. Попросите контрагента показать код ещё раз.');
     }
   };
 

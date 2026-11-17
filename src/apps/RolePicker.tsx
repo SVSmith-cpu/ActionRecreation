@@ -15,7 +15,7 @@ const roles = [
   {
     id: 'contractor' as const,
     icon: Building2,
-    title: 'Подрядчик',
+    title: 'Контрагент',
     desc: 'Личный кабинет предприятия: услуги, скидки, рейтинг и тарифы',
     bg: 'bg-amber-500',
   },
@@ -23,7 +23,7 @@ const roles = [
     id: 'admin' as const,
     icon: ShieldCheck,
     title: 'Администратор',
-    desc: 'Настройки приложения, подрядчики, тарифы и оплаты',
+    desc: 'Настройки приложения, контрагенты, тарифы и оплаты',
     bg: 'bg-slate-700',
   },
 ];

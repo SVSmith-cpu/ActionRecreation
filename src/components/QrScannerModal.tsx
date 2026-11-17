@@ -45,7 +45,7 @@ export function QrScannerModal({ open, expectedCode, onResult, onClose }: QrScan
             </div>
           </div>
           <p className="absolute bottom-3 inset-x-0 text-center text-xs text-white/70">
-            {simulating ? 'Распознаём код…' : 'Наведите камеру на QR-код подрядчика'}
+            {simulating ? 'Распознаём код…' : 'Наведите камеру на QR-код контрагента'}
           </p>
         </div>
 

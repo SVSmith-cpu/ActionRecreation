@@ -178,7 +178,7 @@ export function AdminApp({ onOpenRole }: AdminAppProps) {
 
   const tabs = [
     ['main', 'Основные', Settings],
-    ['contractors', 'Подрядчики', Users],
+    ['contractors', 'Контрагенты', Users],
     ['tariffs', 'Тарифы', Tags],
     ['categories', 'Категории услуг', FolderTree],
     ['commercial', 'Коммерческие', Briefcase],
@@ -392,7 +392,7 @@ export function AdminApp({ onOpenRole }: AdminAppProps) {
 
         {tab === 'commercial' && (
           <div className="space-y-3 animate-fade-in">
-            {commercial.length === 0 && <p className="text-sm text-slate-400">Нет подрядчиков с платными тарифами.</p>}
+            {commercial.length === 0 && <p className="text-sm text-slate-400">Нет контрагентов с платными тарифами.</p>}
             {commercial.map(({ c, tariff, days }) => (
               <button
                 key={c.id}
