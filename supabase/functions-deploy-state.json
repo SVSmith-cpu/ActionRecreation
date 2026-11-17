@@ -4,6 +4,10 @@
     "service-image": {
       "hasChanged": false,
       "hash": "fd66e3ca842e8a0758a8354aea7b965f64f37c617f1d4870b36f0f38e73f797f"
+    },
+    "migrate-images": {
+      "hasChanged": false,
+      "hash": "0e9259fa07cbb71d51ed37a06b556960338ea0c98513d5e5c12a5397ae135237"
     }
   }
 }

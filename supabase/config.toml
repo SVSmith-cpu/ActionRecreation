@@ -1,2 +1,5 @@
 [functions.service-image]
 verify_jwt = false
+
+[functions.migrate-images]
+verify_jwt = false
