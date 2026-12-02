@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Menu, Compass, Star } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import type { AppSettings, AppText, Category, Contractor, Service } from '@/lib/types';
-import { getUserKey, ratingValue } from '@/lib/types';
+import { getUserKey } from '@/lib/types';
 import { categoryIcon } from '@/components/categoryIcons';
 import { ServiceCard } from '@/components/ServiceCard';
 import { ServiceDetailModal } from '@/components/ServiceDetailModal';
@@ -23,7 +23,7 @@ interface UserAppProps {
 
 export function UserApp({ onEnterAdmin, onEnterContractor }: UserAppProps) {
   const { lang } = useLang();
-  const { profile, signOut, refreshProfile } = useSession();
+  const { profile, signOut } = useSession();
 
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -33,7 +33,6 @@ export function UserApp({ onEnterAdmin, onEnterContractor }: UserAppProps) {
   const [radius, setRadius] = useState<number>(10);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [myRatings, setMyRatings] = useState<Record<string, number>>({});
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
@@ -155,7 +154,6 @@ export function UserApp({ onEnterAdmin, onEnterContractor }: UserAppProps) {
 
   const handleRated = async (serviceId: string, value: number) => {
     const key = getUserKey();
-    setMyRatings((m) => ({ ...m, [serviceId]: value }));
     setServices((list) =>
       list.map((s) =>
         s.id === serviceId ? { ...s, rating_sum: s.rating_sum + value, rating_count: s.rating_count + 1 } : s

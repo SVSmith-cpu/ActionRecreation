@@ -1,14 +1,13 @@
-import { useEffect, useMemo, useState, useRef } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import {
-  Building2, Plus, Pencil, QrCode, BadgePercent, Wallet, LogOut,
-  ChevronLeft, Check, Clock, Phone, Info, Upload, Menu,
+  Plus, Pencil, QrCode, BadgePercent,
+  Check, Clock, Phone, Info, Upload, Menu,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import type { AppSettings, AppText, Category, Contractor, ContractorTariff, Service, Tariff } from '@/lib/types';
 import { ratingValue } from '@/lib/types';
 import { Modal } from '@/components/Modal';
 import { Stars } from '@/components/Stars';
-import { categoryIcon } from '@/components/categoryIcons';
 import { InstructionModal } from '@/components/InstructionModal';
 import { LangSwitcher } from '@/components/LangSwitcher';
 import { SideMenu, type MenuAction } from '@/components/SideMenu';

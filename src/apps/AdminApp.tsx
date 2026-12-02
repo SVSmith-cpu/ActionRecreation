@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   ShieldCheck, Plus, Trash2, Wallet, ChevronRight, Clock,
-  Users, FolderTree, Pencil, FileText, Menu, XCircle, Phone,
+  Pencil, FileText, Menu, XCircle, Phone,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import type { AppSettings, AppText, Category, Contractor, ContractorTariff, Profile, Service, Tariff } from '@/lib/types';
@@ -40,7 +40,6 @@ export function AdminApp({ onBack }: AdminAppProps) {
   const { lang } = useLang();
   const { profile, signOut } = useSession();
   const isSA = profile?.role === 'super_admin';
-  const isAdmin = profile?.role === 'admin' || isSA;
 
   const [tab, setTab] = useState<TabId>('main');
   const [settings, setSettings] = useState<AppSettings | null>(null);
