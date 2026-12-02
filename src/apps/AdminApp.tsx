@@ -1,8 +1,7 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
-  ShieldCheck, Plus, Trash2, LogOut, Wallet, ChevronRight, Clock,
-  Users, Settings, Tags, Briefcase, Calendar, FolderTree, Pencil,
-  FileText, Menu, AlertCircle, CheckCircle, XCircle, Phone,
+  ShieldCheck, Plus, Trash2, Wallet, ChevronRight, Clock,
+  Users, FolderTree, Pencil, FileText, Menu, XCircle, Phone,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import type { AppSettings, AppText, Category, Contractor, ContractorTariff, Profile, Service, Tariff } from '@/lib/types';
@@ -233,16 +232,6 @@ export function AdminApp({ onBack }: AdminAppProps) {
   if (loading)
     return <div className="min-h-screen flex items-center justify-center text-sm text-slate-400">{t('loading', lang)}</div>;
 
-  const tabs: [TabId, string, React.ElementType][] = [
-    ['main', t('menuMain', lang), Settings],
-    ['contractors', t('menuContractors', lang), Users],
-    ['tariffs', t('menuTariffs', lang), Tags],
-    ['categories', t('menuCategories', lang), FolderTree],
-    ['review', t('menuReview', lang), Clock],
-    ['users', t('menuUsers', lang), Users],
-    ['allservices', t('menuServices', lang), Briefcase],
-  ];
-
   const textLabel: Record<string, string> = {
     menu_user: 'Инструкция: меню без авторизации',
     add_service_user: 'Инструкция: добавление услуги пользователем',
@@ -271,15 +260,6 @@ export function AdminApp({ onBack }: AdminAppProps) {
           <LangSwitcher />
         </div>
       </header>
-
-      <nav className="sticky top-0 z-20 flex bg-white/95 backdrop-blur border-b border-slate-100 overflow-x-auto">
-        {tabs.map(([id, label, Icon]) => (
-          <button key={id} onClick={() => setTab(id)}
-            className={`flex-1 min-w-max inline-flex items-center justify-center gap-1.5 px-3 py-3 text-xs font-semibold transition-colors ${tab === id ? 'text-emerald-600 border-b-2 border-emerald-500' : 'text-slate-400 hover:text-slate-600'}`}>
-            <Icon size={14} /> {label}
-          </button>
-        ))}
-      </nav>
 
       <main className="px-4 pt-4 space-y-3">
 

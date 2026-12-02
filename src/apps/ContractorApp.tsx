@@ -149,7 +149,7 @@ export function ContractorApp({ onEnterAdmin, onBack }: ContractorAppProps) {
       discount_percent: Number(editing.discount_percent) || 0,
       discount_days: editing.discount_days ? editing.discount_days.split(',').map((d) => d.trim()).filter(Boolean) : [],
       discount_hours: editing.discount_hours, discount_label: editing.discount_label,
-      image_url: editing.image_url || null, status: 'published',
+      image_url: editing.image_url || null, status: 'published' as Service['status'],
     };
     if (editing.id) {
       await supabase.from('services').update(payload).eq('id', editing.id);
@@ -188,15 +188,6 @@ export function ContractorApp({ onEnterAdmin, onBack }: ContractorAppProps) {
           <LangSwitcher />
         </div>
       </header>
-
-      <nav className="sticky top-0 z-20 flex bg-white/95 backdrop-blur border-b border-slate-100">
-        {([['profile', t('tabProfile', lang)], ['services', t('tabServices', lang)], ['tariff', t('tabTariff', lang)]] as const).map(([id, label]) => (
-          <button key={id} onClick={() => setTab(id)}
-            className={`flex-1 py-3 text-sm font-semibold transition-colors ${tab === id ? 'text-amber-600 border-b-2 border-amber-500' : 'text-slate-400 hover:text-slate-600'}`}>
-            {label}
-          </button>
-        ))}
-      </nav>
 
       <main className="px-4 pt-4 space-y-3">
         {/* ===== PROFILE ===== */}

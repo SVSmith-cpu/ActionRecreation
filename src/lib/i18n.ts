@@ -140,7 +140,7 @@ export function t(key: TKey, lang: Lang, vars?: Record<string, string | number>)
   const tmpl = T[key]?.[lang] ?? T[key]?.ru ?? key;
   if (!vars) return tmpl;
   return Object.entries(vars).reduce(
-    (s, [k, v]) => s.replaceAll(`{${k}}`, String(v)),
+    (s, [k, v]) => s.replace(new RegExp(`\\{${k}\\}`, 'g'), String(v)),
     tmpl
   );
 }

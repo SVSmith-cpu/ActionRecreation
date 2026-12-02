@@ -7,6 +7,6 @@ export const connectionError: string | null = !supabaseUrl || !supabaseAnonKey
   ? 'Не заданы настройки подключения к базе данных'
   : null;
 
-export const supabase: SupabaseClient = connectionError
+export const supabase: SupabaseClient = !supabaseUrl || !supabaseAnonKey
   ? (null as unknown as SupabaseClient)
   : createClient(supabaseUrl, supabaseAnonKey);
