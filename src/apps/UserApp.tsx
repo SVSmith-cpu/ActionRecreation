@@ -74,15 +74,6 @@ export function UserApp({ onEnterAdmin, onEnterContractor }: UserAppProps) {
     return () => { cancelled = true; };
   }, []);
 
-  // Auto-redirect if profile is admin or contractor
-  useEffect(() => {
-    if (profile?.role === 'admin' || profile?.role === 'super_admin') {
-      onEnterAdmin();
-    } else if (profile?.role === 'contractor') {
-      onEnterContractor();
-    }
-  }, [profile]);
-
   const distances = useMemo(() => {
     const map: Record<string, number> = {};
     contractors.forEach((c, i) => { map[c.id] = ((i * 7) % 19) + 1.4; });
