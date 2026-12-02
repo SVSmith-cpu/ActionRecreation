@@ -1,36 +1,49 @@
-import { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
-  ShieldCheck, Plus, Trash2, LogOut, Wallet, ChevronRight, Clock, Users, Settings, Tags, Briefcase, Calendar, FolderTree, Pencil,
+  ShieldCheck, Plus, Trash2, LogOut, Wallet, ChevronRight, Clock,
+  Users, Settings, Tags, Briefcase, Calendar, FolderTree, Pencil,
+  FileText, Menu, AlertCircle, CheckCircle, XCircle, Phone,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
-import type { AppSettings, Category, Contractor, ContractorTariff, Service, Tariff } from '@/lib/types';
+import type { AppSettings, AppText, Category, Contractor, ContractorTariff, Profile, Service, Tariff } from '@/lib/types';
+import { ratingValue } from '@/lib/types';
 import { Modal } from '@/components/Modal';
+import { InstructionModal } from '@/components/InstructionModal';
+import { LangSwitcher } from '@/components/LangSwitcher';
+import { SideMenu, type MenuAction } from '@/components/SideMenu';
 import { categoryIcon, CATEGORY_ICONS } from '@/components/categoryIcons';
+import { useLang } from '@/lib/langContext';
+import { useSession } from '@/lib/session';
+import { t } from '@/lib/i18n';
+import { Stars } from '@/components/Stars';
+
+type TabId = 'main' | 'contractors' | 'tariffs' | 'categories' | 'review' | 'users' | 'allservices';
 
 interface AdminAppProps {
-  onOpenRole: () => void;
+  onBack: () => void;
 }
 
 const daysUntil = (date: string | null): number | null =>
   date ? Math.ceil((new Date(date).getTime() - Date.now()) / 86400000) : null;
 
 const emptyTariff = {
-  name: '',
-  description: '',
-  price_per_month: 0,
-  yearly_prepay: false,
-  unlimited: false,
-  max_services: 1,
-  valid_from: '',
-  valid_to: '',
-  status: 'active' as Tariff['status'],
-  discount_percent: 0,
-  discount_from: '',
-  discount_to: '',
+  name: '', description: '', price_per_month: 0, yearly_prepay: false, unlimited: false,
+  max_services: 1, valid_from: '', valid_to: '', status: 'active' as Tariff['status'],
+  discount_percent: 0, discount_from: '', discount_to: '',
 };
 
-export function AdminApp({ onOpenRole }: AdminAppProps) {
-  const [tab, setTab] = useState<'main' | 'contractors' | 'tariffs' | 'categories' | 'commercial'>('main');
+const TEXT_KEYS = [
+  'menu_user', 'add_service_user', 'services_contractor',
+  'profile_contractor', 'tariff_contractor', 'privacy',
+];
+
+export function AdminApp({ onBack }: AdminAppProps) {
+  const { lang } = useLang();
+  const { profile, signOut } = useSession();
+  const isSA = profile?.role === 'super_admin';
+  const isAdmin = profile?.role === 'admin' || isSA;
+
+  const [tab, setTab] = useState<TabId>('main');
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const [newRadius, setNewRadius] = useState('');
   const [contractors, setContractors] = useState<Contractor[]>([]);
@@ -39,55 +52,58 @@ export function AdminApp({ onOpenRole }: AdminAppProps) {
   const [categories, setCategories] = useState<Category[]>([]);
   const [catEdit, setCatEdit] = useState<{ id?: string; name: string; icon: string; sort_order: number } | null>(null);
   const [subs, setSubs] = useState<ContractorTariff[]>([]);
+  const [users, setUsers] = useState<Profile[]>([]);
+  const [appTexts, setAppTexts] = useState<AppText[]>([]);
+  const [textEdit, setTextEdit] = useState<AppText | null>(null);
   const [detail, setDetail] = useState<Contractor | null>(null);
   const [tariffEdit, setTariffEdit] = useState<typeof emptyTariff & { id?: string } | null>(null);
   const [payOpen, setPayOpen] = useState(false);
   const [payForm, setPayForm] = useState({ tariff_id: '', amount: 0, months: 1 });
   const [loading, setLoading] = useState(true);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [showCommercial, setShowCommercial] = useState(false);
+  const [pendingDetail, setPendingDetail] = useState<Service | null>(null);
+  const [instrOpen, setInstrOpen] = useState(false);
+  const [instr, setInstr] = useState({ title: '', content: '' });
+  const [sortServices, setSortServices] = useState<'category' | 'rating' | 'calls'>('category');
+  const [changeRoleModal, setChangeRoleModal] = useState<Profile | null>(null);
+  const [newRole, setNewRole] = useState<Profile['role']>('user');
 
   const load = async () => {
-    const [s, cons, svcs, tfs, subs, cats] = await Promise.all([
+    const [s, cons, svcs, tfs, subsR, cats, usrs, texts] = await Promise.all([
       supabase.from('app_settings').select('*').eq('id', 1).maybeSingle(),
       supabase.from('contractors').select('*').order('company_name'),
-      supabase.from('services').select('*, contractors(*)'),
+      supabase.from('services').select('*, contractors(*), categories(*)').order('created_at'),
       supabase.from('tariffs').select('*').order('price_per_month'),
       supabase.from('contractor_tariffs').select('*, tariffs(*)').order('payment_date'),
       supabase.from('categories').select('*').order('sort_order'),
+      supabase.from('profiles').select('*').order('created_at'),
+      supabase.from('app_texts').select('*'),
     ]);
     setCategories(cats.data ?? []);
-    if (s.data) setSettings(s.data);
+    if (s.data) setSettings(s.data as AppSettings);
     setContractors(cons.data ?? []);
     setServices((svcs.data ?? []) as unknown as Service[]);
     setTariffs(tfs.data ?? []);
-    setSubs((subs.data ?? []) as unknown as ContractorTariff[]);
+    setSubs((subsR.data ?? []) as unknown as ContractorTariff[]);
+    setUsers(usrs.data ?? []);
+    setAppTexts(texts.data ?? []);
     setLoading(false);
   };
 
-  useEffect(() => {
-    load();
-  }, []);
+  useEffect(() => { load(); }, []);
 
-  const subFor = (cid: string): ContractorTariff | null =>
+  const subFor = (cid: string) =>
     subs.filter((s) => s.contractor_id === cid).sort((a, b) => b.payment_date.localeCompare(a.payment_date))[0] ?? null;
 
-  const debtFor = (cid: string): number => {
+  const debtFor = (cid: string) => {
     const sub = subFor(cid);
     if (!sub?.paid_until) return 0;
     const days = daysUntil(sub.paid_until) ?? 0;
     if (days >= 0) return 0;
     const tariff = tariffs.find((t) => t.id === sub.tariff_id);
-    const monthsOver = Math.min(Math.ceil(Math.abs(days) / 30), 3);
-    return Math.round((tariff?.price_per_month ?? 0) * monthsOver);
+    return Math.round((tariff?.price_per_month ?? 0) * Math.min(Math.ceil(Math.abs(days) / 30), 3));
   };
-
-  const commercial = useMemo(
-    () =>
-      contractors
-        .map((c) => ({ c, sub: subFor(c.id), tariff: tariffs.find((t) => t.id === subFor(c.id)?.tariff_id) }))
-        .filter((x) => (x.tariff?.price_per_month ?? 0) > 0)
-        .map((x) => ({ ...x, days: daysUntil(x.sub?.paid_until ?? null) })),
-    [contractors, subs, tariffs]
-  );
 
   const addRadius = () => {
     const v = Number(newRadius);
@@ -103,6 +119,12 @@ export function AdminApp({ onOpenRole }: AdminAppProps) {
     const next = settings.radius_options.filter((x) => x !== r);
     setSettings({ ...settings, radius_options: next });
     supabase.from('app_settings').update({ radius_options: next }).eq('id', 1);
+  };
+
+  const savePayPhone = (v: string) => {
+    if (!settings) return;
+    setSettings({ ...settings, payment_phone: v });
+    supabase.from('app_settings').update({ payment_phone: v }).eq('id', 1);
   };
 
   const saveCategory = async () => {
@@ -127,23 +149,19 @@ export function AdminApp({ onOpenRole }: AdminAppProps) {
     const next = !c.is_blocked;
     setContractors((l) => l.map((x) => (x.id === c.id ? { ...x, is_blocked: next } : x)));
     await supabase.from('contractors').update({ is_blocked: next }).eq('id', c.id);
+    if (detail?.id === c.id) setDetail({ ...c, is_blocked: next });
   };
 
   const saveTariff = async () => {
     if (!tariffEdit || !tariffEdit.name.trim()) return;
     const payload = {
-      name: tariffEdit.name,
-      description: tariffEdit.description,
+      name: tariffEdit.name, description: tariffEdit.description,
       price_per_month: Number(tariffEdit.price_per_month) || 0,
-      yearly_prepay: tariffEdit.yearly_prepay,
-      unlimited: tariffEdit.unlimited,
+      yearly_prepay: tariffEdit.yearly_prepay, unlimited: tariffEdit.unlimited,
       max_services: Number(tariffEdit.max_services) || 1,
-      valid_from: tariffEdit.valid_from || null,
-      valid_to: tariffEdit.valid_to || null,
-      status: tariffEdit.status,
-      discount_percent: Number(tariffEdit.discount_percent) || 0,
-      discount_from: tariffEdit.discount_from || null,
-      discount_to: tariffEdit.discount_to || null,
+      valid_from: tariffEdit.valid_from || null, valid_to: tariffEdit.valid_to || null,
+      status: tariffEdit.status, discount_percent: Number(tariffEdit.discount_percent) || 0,
+      discount_from: tariffEdit.discount_from || null, discount_to: tariffEdit.discount_to || null,
     };
     if (tariffEdit.id) {
       await supabase.from('tariffs').update(payload).eq('id', tariffEdit.id);
@@ -157,149 +175,210 @@ export function AdminApp({ onOpenRole }: AdminAppProps) {
 
   const registerPayment = async () => {
     if (!detail || !payForm.tariff_id) return;
-    const t = tariffs.find((x) => x.id === payForm.tariff_id);
-    if (!t) return;
-    const months = t.yearly_prepay ? 12 : payForm.months;
+    const tf = tariffs.find((x) => x.id === payForm.tariff_id);
+    if (!tf) return;
+    const months = tf.yearly_prepay ? 12 : payForm.months;
     const paidUntil = new Date(Date.now() + months * 30 * 86400000).toISOString().slice(0, 10);
-    const row = {
-      contractor_id: detail.id,
-      tariff_id: t.id,
-      payment_date: new Date().toISOString().slice(0, 10),
-      paid_amount: payForm.amount || t.price_per_month * months,
-      paid_until: paidUntil,
-    };
+    const row = { contractor_id: detail.id, tariff_id: tf.id, payment_date: new Date().toISOString().slice(0, 10), paid_amount: payForm.amount || tf.price_per_month * months, paid_until: paidUntil };
     await supabase.from('contractor_tariffs').insert(row);
-    setSubs((l) => [...l, { ...row, id: crypto.randomUUID(), tariffs: t } as unknown as ContractorTariff]);
+    setSubs((l) => [...l, { ...row, id: crypto.randomUUID(), tariffs: tf } as unknown as ContractorTariff]);
     setPayOpen(false);
   };
 
-  if (loading)
-    return <div className="min-h-screen flex items-center justify-center text-sm text-slate-400">Загрузка панели…</div>;
+  const approvePending = async (s: Service, contractorId: string) => {
+    await supabase.from('services').update({ status: 'published', contractor_id: contractorId }).eq('id', s.id);
+    setServices((l) => l.map((x) => (x.id === s.id ? { ...x, status: 'published', contractor_id: contractorId } : x)));
+    setPendingDetail(null);
+  };
 
-  const tabs = [
-    ['main', 'Основные', Settings],
-    ['contractors', 'Контрагенты', Users],
-    ['tariffs', 'Тарифы', Tags],
-    ['categories', 'Категории услуг', FolderTree],
-    ['commercial', 'Коммерческие', Briefcase],
-  ] as const;
+  const rejectPending = async (s: Service) => {
+    await supabase.from('services').update({ status: 'blocked' }).eq('id', s.id);
+    setServices((l) => l.map((x) => (x.id === s.id ? { ...x, status: 'blocked' } : x)));
+    setPendingDetail(null);
+  };
+
+  const saveText = async () => {
+    if (!textEdit) return;
+    await supabase.from('app_texts').update({ title: textEdit.title, content: textEdit.content, updated_at: new Date().toISOString() }).eq('key', textEdit.key);
+    setAppTexts((l) => l.map((x) => (x.key === textEdit.key ? { ...x, ...textEdit } : x)));
+    setTextEdit(null);
+  };
+
+  const handleMenuAction = (action: MenuAction) => {
+    if (action === 'logout') signOut();
+    else if (['main', 'contractors', 'review', 'categories', 'tariffs', 'users', 'services'].includes(action)) {
+      const map: Record<string, TabId> = { main: 'main', contractors: 'contractors', review: 'review', categories: 'categories', tariffs: 'tariffs', users: 'users', services: 'allservices' };
+      setTab(map[action] ?? 'main');
+    }
+  };
+
+  const displayedContractors = useMemo(() => {
+    if (!showCommercial) return contractors;
+    return contractors.filter((c) => {
+      const sub = subFor(c.id);
+      const tariff = tariffs.find((t) => t.id === sub?.tariff_id);
+      return (tariff?.price_per_month ?? 0) > 0 && !(tariff?.unlimited ?? false);
+    });
+  }, [contractors, subs, tariffs, showCommercial]);
+
+  const sortedAllServices = useMemo(() => {
+    const pub = services.filter((s) => s.status === 'published' && s.contractor_id);
+    if (sortServices === 'rating') return [...pub].sort((a, b) => ratingValue(b) - ratingValue(a));
+    if (sortServices === 'calls') return [...pub].sort((a, b) => (b.call_count ?? 0) - (a.call_count ?? 0));
+    return [...pub].sort((a, b) => (a.categories?.name ?? '').localeCompare(b.categories?.name ?? ''));
+  }, [services, sortServices]);
+
+  const pendingServices = useMemo(() => services.filter((s) => s.status === 'pending').sort((a, b) => b.created_at.localeCompare(a.created_at)), [services]);
+
+  if (loading)
+    return <div className="min-h-screen flex items-center justify-center text-sm text-slate-400">{t('loading', lang)}</div>;
+
+  const tabs: [TabId, string, React.ElementType][] = [
+    ['main', t('menuMain', lang), Settings],
+    ['contractors', t('menuContractors', lang), Users],
+    ['tariffs', t('menuTariffs', lang), Tags],
+    ['categories', t('menuCategories', lang), FolderTree],
+    ['review', t('menuReview', lang), Clock],
+    ['users', t('menuUsers', lang), Users],
+    ['allservices', t('menuServices', lang), Briefcase],
+  ];
+
+  const textLabel: Record<string, string> = {
+    menu_user: 'Инструкция: меню без авторизации',
+    add_service_user: 'Инструкция: добавление услуги пользователем',
+    services_contractor: 'Инструкция: добавление услуг контрагентом',
+    profile_contractor: 'Инструкция: профиль контрагента',
+    tariff_contractor: 'Инструкция: выбор тарифа',
+    privacy: 'Политика конфиденциальности',
+  };
 
   return (
     <div className="min-h-screen bg-slate-100 pb-24">
       <header className="bg-slate-800 text-white px-4 pt-5 pb-4 rounded-b-3xl shadow-lg">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <ShieldCheck size={22} className="text-emerald-400" />
+            <button onClick={() => setMenuOpen(true)} className="rounded-xl bg-white/15 p-2 hover:bg-white/25 transition-colors">
+              <Menu size={20} />
+            </button>
             <div>
-              <h1 className="text-lg font-bold leading-tight">Администратор</h1>
-              <p className="text-[11px] text-slate-300">панель управления приложением</p>
+              <div className="flex items-center gap-2">
+                <ShieldCheck size={18} className="text-emerald-400" />
+                <h1 className="text-lg font-bold">{isSA ? t('superAdminTitle', lang) : t('adminTitle', lang)}</h1>
+              </div>
+              <p className="text-[11px] text-slate-300">{profile?.email}</p>
             </div>
           </div>
-          <button onClick={onOpenRole} className="inline-flex items-center gap-1 rounded-full bg-white/10 px-3 py-1.5 text-xs font-medium hover:bg-white/20 transition-colors">
-            <LogOut size={13} /> Роль
-          </button>
+          <LangSwitcher />
         </div>
       </header>
 
       <nav className="sticky top-0 z-20 flex bg-white/95 backdrop-blur border-b border-slate-100 overflow-x-auto">
         {tabs.map(([id, label, Icon]) => (
-          <button
-            key={id}
-            onClick={() => setTab(id)}
-            className={`flex-1 min-w-max inline-flex items-center justify-center gap-1.5 px-3 py-3 text-xs font-semibold transition-colors ${
-              tab === id ? 'text-emerald-600 border-b-2 border-emerald-500' : 'text-slate-400 hover:text-slate-600'
-            }`}
-          >
+          <button key={id} onClick={() => setTab(id)}
+            className={`flex-1 min-w-max inline-flex items-center justify-center gap-1.5 px-3 py-3 text-xs font-semibold transition-colors ${tab === id ? 'text-emerald-600 border-b-2 border-emerald-500' : 'text-slate-400 hover:text-slate-600'}`}>
             <Icon size={14} /> {label}
           </button>
         ))}
       </nav>
 
       <main className="px-4 pt-4 space-y-3">
+
+        {/* ===== MAIN ===== */}
         {tab === 'main' && settings && (
-          <div className="animate-fade-in">
+          <div className="animate-fade-in space-y-3">
+            {/* Radius */}
             <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-900/5">
               <p className="text-sm font-bold text-slate-900">Радиусы поиска, км</p>
-              <p className="mt-0.5 text-xs text-slate-400">Доступные пользователю варианты удалённости услуг</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 {settings.radius_options.map((r) => (
                   <span key={r} className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1.5 text-sm font-semibold text-slate-700">
                     {r} км
-                    <button onClick={() => removeRadius(r)} className="text-slate-400 hover:text-rose-500 transition-colors" aria-label={`Удалить ${r} км`}>
-                      <Trash2 size={13} />
-                    </button>
+                    {isSA && <button onClick={() => removeRadius(r)} className="text-slate-400 hover:text-rose-500 transition-colors"><Trash2 size={13} /></button>}
                   </span>
                 ))}
               </div>
-              <div className="mt-3 flex gap-2">
-                <input
-                  type="number"
-                  value={newRadius}
-                  onChange={(e) => setNewRadius(e.target.value)}
-                  placeholder="Например: 30"
-                  className="w-32 rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
-                />
-                <button onClick={addRadius} className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 transition-colors">
-                  <Plus size={15} /> Добавить
-                </button>
-              </div>
+              {isSA && (
+                <div className="mt-3 flex gap-2">
+                  <input type="number" value={newRadius} onChange={(e) => setNewRadius(e.target.value)} placeholder="Например: 30"
+                    className="w-32 rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-emerald-500" />
+                  <button onClick={addRadius} className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 transition-colors">
+                    <Plus size={15} /> Добавить
+                  </button>
+                </div>
+              )}
             </div>
 
-            <div className="mt-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-900/5">
-              <p className="text-sm font-bold text-slate-900">Радиус по умолчанию</p>
-              <div className="mt-2 flex gap-2">
-                {settings.radius_options.map((r) => (
-                  <button
-                    key={r}
-                    onClick={() => {
-                      setSettings({ ...settings, default_radius_km: r });
-                      supabase.from('app_settings').update({ default_radius_km: r }).eq('id', 1);
-                    }}
-                    className={`rounded-xl px-3 py-2 text-xs font-semibold transition-all ${
-                      settings.default_radius_km === r ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                    }`}
-                  >
-                    {r}
-                  </button>
-                ))}
+            {/* Payment phone (SA only) */}
+            {isSA && (
+              <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-900/5">
+                <p className="text-sm font-bold text-slate-900">{t('payPhone', lang)}</p>
+                <p className="text-xs text-slate-400 mt-0.5">Отображается контрагентам при выборе тарифа</p>
+                <label className="mt-3 flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2.5 focus-within:border-emerald-500">
+                  <Phone size={15} className="text-slate-400" />
+                  <input
+                    value={settings.payment_phone}
+                    onChange={(e) => savePayPhone(e.target.value)}
+                    placeholder="+7 999 123-45-67"
+                    className="flex-1 text-sm outline-none bg-transparent"
+                  />
+                </label>
               </div>
-            </div>
+            )}
+
+            {/* Text sections */}
+            {TEXT_KEYS.map((key) => {
+              const item = appTexts.find((x) => x.key === key);
+              if (!item) return null;
+              return (
+                <div key={key} className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-900/5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-bold text-slate-900">{textLabel[key] ?? key}</p>
+                      <p className="mt-1 text-xs text-slate-400 line-clamp-2">{item.content}</p>
+                    </div>
+                    <div className="flex gap-1 shrink-0">
+                      <button onClick={() => { setInstr({ title: item.title, content: item.content }); setInstrOpen(true); }}
+                        className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition-colors"><FileText size={15} /></button>
+                      {isSA && (
+                        <button onClick={() => setTextEdit({ ...item })}
+                          className="rounded-lg p-2 text-slate-400 hover:bg-emerald-50 hover:text-emerald-600 transition-colors"><Pencil size={15} /></button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         )}
 
+        {/* ===== CONTRACTORS ===== */}
         {tab === 'contractors' && (
           <div className="space-y-3 animate-fade-in">
-            {contractors.map((c) => {
+            <label className="inline-flex items-center gap-2 text-sm text-slate-600 font-medium">
+              <input type="checkbox" checked={showCommercial} onChange={(e) => setShowCommercial(e.target.checked)} className="h-4 w-4 accent-emerald-600" />
+              {t('commercialCheck', lang)}
+            </label>
+            {displayedContractors.map((c) => {
               const sub = subFor(c.id);
-              const tariff = tariffs.find((t) => t.id === sub?.tariff_id);
+              const tariff = tariffs.find((tf) => tf.id === sub?.tariff_id);
               const debt = debtFor(c.id);
               const days = daysUntil(sub?.paid_until ?? null);
               return (
-                <button
-                  key={c.id}
-                  onClick={() => setDetail(c)}
-                  className="w-full rounded-2xl bg-white p-4 text-left shadow-sm ring-1 ring-slate-900/5 hover:shadow-md transition-shadow"
-                >
+                <button key={c.id} onClick={() => setDetail(c)}
+                  className="w-full rounded-2xl bg-white p-4 text-left shadow-sm ring-1 ring-slate-900/5 hover:shadow-md transition-shadow">
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-sm font-bold text-slate-900">{c.company_name}</p>
                     <ChevronRight size={16} className="text-slate-300" />
                   </div>
                   <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
-                    <span className="rounded-full bg-slate-100 px-2 py-0.5 font-semibold text-slate-600">
-                      Тариф: {tariff?.name ?? 'нет'}
-                    </span>
+                    <span className="rounded-full bg-slate-100 px-2 py-0.5 font-semibold text-slate-600">Тариф: {tariff?.name ?? 'нет'}</span>
                     {sub?.paid_until && (
                       <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-semibold ${days !== null && days < 0 ? 'bg-rose-100 text-rose-600' : 'bg-emerald-50 text-emerald-600'}`}>
-                        <Clock size={10} />
-                        {days !== null && days >= 0 ? `осталось ${days} дн.` : `просрочка ${Math.abs(days!)} дн.`}
+                        <Clock size={10} /> {days !== null && days >= 0 ? t('tariffDaysLeft', lang, { n: days }) : t('tariffExpired', lang)}
                       </span>
                     )}
-                    {debt > 0 && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2 py-0.5 font-semibold text-rose-600">
-                        <Wallet size={10} /> долг {debt.toLocaleString('ru-RU')} ₽
-                      </span>
-                    )}
-                    {c.is_blocked && <span className="rounded-full bg-slate-800 px-2 py-0.5 font-semibold text-white">заблокирован</span>}
+                    {debt > 0 && <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2 py-0.5 font-semibold text-rose-600"><Wallet size={10} /> долг {debt.toLocaleString('ru-RU')} ₽</span>}
+                    {c.is_blocked && <span className="rounded-full bg-slate-800 px-2 py-0.5 font-semibold text-white">{t('blocked', lang)}</span>}
                   </div>
                 </button>
               );
@@ -307,161 +386,172 @@ export function AdminApp({ onOpenRole }: AdminAppProps) {
           </div>
         )}
 
+        {/* ===== TARIFFS ===== */}
         {tab === 'tariffs' && (
           <div className="space-y-3 animate-fade-in">
-            <button
-              onClick={() => setTariffEdit({ ...emptyTariff })}
-              className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 text-sm font-semibold text-white shadow hover:bg-emerald-700 transition-colors"
-            >
-              <Plus size={16} /> Добавить тариф
-            </button>
-            {tariffs.map((t) => (
-              <button
-                key={t.id}
-                onClick={() =>
-                  setTariffEdit({
-                    id: t.id, name: t.name, description: t.description, price_per_month: t.price_per_month,
-                    yearly_prepay: t.yearly_prepay, unlimited: t.unlimited, max_services: t.max_services,
-                    valid_from: t.valid_from ?? '', valid_to: t.valid_to ?? '', status: t.status,
-                    discount_percent: t.discount_percent, discount_from: t.discount_from ?? '', discount_to: t.discount_to ?? '',
-                  })
-                }
-                className="w-full rounded-2xl bg-white p-4 text-left shadow-sm ring-1 ring-slate-900/5 hover:shadow-md transition-shadow"
-              >
+            {isSA && (
+              <button onClick={() => setTariffEdit({ ...emptyTariff })}
+                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 text-sm font-semibold text-white shadow hover:bg-emerald-700 transition-colors">
+                <Plus size={16} /> Добавить тариф
+              </button>
+            )}
+            {tariffs.map((tf) => (
+              <button key={tf.id} onClick={() => isSA && setTariffEdit({ id: tf.id, name: tf.name, description: tf.description, price_per_month: tf.price_per_month, yearly_prepay: tf.yearly_prepay, unlimited: tf.unlimited, max_services: tf.max_services, valid_from: tf.valid_from ?? '', valid_to: tf.valid_to ?? '', status: tf.status, discount_percent: tf.discount_percent, discount_from: tf.discount_from ?? '', discount_to: tf.discount_to ?? '' })}
+                className="w-full rounded-2xl bg-white p-4 text-left shadow-sm ring-1 ring-slate-900/5 hover:shadow-md transition-shadow">
                 <div className="flex items-center justify-between">
-                  <p className="text-sm font-bold text-slate-900">{t.name}</p>
-                  <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                    t.status === 'active' ? 'bg-emerald-50 text-emerald-600' : t.status === 'upcoming' ? 'bg-amber-50 text-amber-600' : 'bg-slate-100 text-slate-400'
-                  }`}>
-                    {t.status === 'active' ? 'действующий' : t.status === 'upcoming' ? 'будущий' : 'архив'}
+                  <p className="text-sm font-bold text-slate-900">{tf.name}</p>
+                  <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${tf.status === 'active' ? 'bg-emerald-50 text-emerald-600' : tf.status === 'upcoming' ? 'bg-amber-50 text-amber-600' : 'bg-slate-100 text-slate-400'}`}>
+                    {tf.status === 'active' ? 'действующий' : tf.status === 'upcoming' ? 'будущий' : 'архив'}
                   </span>
                 </div>
-                <p className="mt-1 text-xs text-slate-500">
-                  {t.price_per_month === 0 ? '0 ₽/мес' : `${t.price_per_month.toLocaleString('ru-RU')} ₽/мес`}
-                  {t.unlimited && ' · бессрочный'} · услуг: {t.max_services}
-                </p>
-                {t.discount_percent > 0 && (
-                  <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-500">
-                    скидка −{t.discount_percent}%
-                  </p>
-                )}
+                <p className="mt-1 text-xs text-slate-500">{tf.price_per_month === 0 ? '0 ₽/мес' : `${tf.price_per_month.toLocaleString('ru-RU')} ₽/мес`}{tf.unlimited ? ' · бессрочный' : ''} · услуг: {tf.max_services}</p>
               </button>
             ))}
           </div>
         )}
 
+        {/* ===== CATEGORIES ===== */}
         {tab === 'categories' && (
           <div className="space-y-3 animate-fade-in">
-            <button
-              onClick={() => setCatEdit({ name: '', icon: 'MapPin', sort_order: (categories[categories.length - 1]?.sort_order ?? 0) + 1 })}
-              className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 text-sm font-semibold text-white shadow hover:bg-emerald-700 transition-colors"
-            >
-              <Plus size={16} /> Добавить категорию
-            </button>
-            {categories.map((c) => {
-              const Icon = CATEGORY_ICONS[c.icon];
-              return (
-                <div key={c.id} className="flex items-center gap-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-900/5">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
-                    {Icon ? <Icon size={18} /> : categoryIcon(c.icon, 'h-[18px] w-[18px]')}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-bold text-slate-900">{c.name}</p>
-                    <p className="text-[11px] text-slate-400">порядок: {c.sort_order} · услуг: {services.filter((s) => s.category_id === c.id).length}</p>
-                  </div>
-                  <button
-                    onClick={() => setCatEdit({ id: c.id, name: c.name, icon: c.icon, sort_order: c.sort_order })}
-                    className="rounded-lg p-2 text-slate-400 hover:bg-emerald-50 hover:text-emerald-600 transition-colors"
-                    aria-label={`Редактировать ${c.name}`}
-                  >
-                    <Pencil size={15} />
-                  </button>
-                  <button
-                    onClick={() => deleteCategory(c)}
-                    className="rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition-colors"
-                    aria-label={`Удалить ${c.name}`}
-                  >
-                    <Trash2 size={15} />
-                  </button>
+            {isSA && (
+              <button onClick={() => setCatEdit({ name: '', icon: 'MapPin', sort_order: (categories[categories.length - 1]?.sort_order ?? 0) + 1 })}
+                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 text-sm font-semibold text-white shadow hover:bg-emerald-700 transition-colors">
+                <Plus size={16} /> Добавить категорию
+              </button>
+            )}
+            {categories.map((c) => (
+              <div key={c.id} className="flex items-center gap-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-900/5">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+                  {categoryIcon(c.icon, 'h-[18px] w-[18px]')}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-bold text-slate-900">{c.name}</p>
+                  <p className="text-[11px] text-slate-400">порядок: {c.sort_order} · услуг: {services.filter((s) => s.category_id === c.id).length}</p>
                 </div>
-              );
-            })}
-            {categories.length === 0 && <p className="text-sm text-slate-400">Категорий пока нет.</p>}
+                {isSA && (
+                  <>
+                    <button onClick={() => setCatEdit({ id: c.id, name: c.name, icon: c.icon, sort_order: c.sort_order })} className="rounded-lg p-2 text-slate-400 hover:bg-emerald-50 hover:text-emerald-600 transition-colors"><Pencil size={15} /></button>
+                    <button onClick={() => deleteCategory(c)} className="rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition-colors"><Trash2 size={15} /></button>
+                  </>
+                )}
+              </div>
+            ))}
           </div>
         )}
 
-        {tab === 'commercial' && (
+        {/* ===== REVIEW (PENDING) ===== */}
+        {tab === 'review' && (
           <div className="space-y-3 animate-fade-in">
-            {commercial.length === 0 && <p className="text-sm text-slate-400">Нет контрагентов с платными тарифами.</p>}
-            {commercial.map(({ c, tariff, days }) => (
-              <button
-                key={c.id}
-                onClick={() => setDetail(c)}
-                className="w-full rounded-2xl bg-white p-4 text-left shadow-sm ring-1 ring-slate-900/5 hover:shadow-md transition-shadow"
-              >
+            {pendingServices.length === 0 && <p className="text-sm text-slate-400">Нет услуг на рассмотрении.</p>}
+            {pendingServices.map((s) => (
+              <button key={s.id} onClick={() => setPendingDetail(s)}
+                className="w-full rounded-2xl bg-white p-4 text-left shadow-sm ring-1 ring-amber-200 hover:shadow-md transition-shadow">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-sm font-bold text-slate-900">{c.company_name}</p>
+                  <p className="text-sm font-bold text-slate-900">{s.short_name}</p>
                   <ChevronRight size={16} className="text-slate-300" />
                 </div>
-                <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
-                  <span className="rounded-full bg-slate-100 px-2 py-0.5 font-semibold text-slate-600">{tariff?.name}</span>
-                  <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-semibold ${days !== null && days < 7 ? 'bg-amber-50 text-amber-600' : 'bg-emerald-50 text-emerald-600'}`}>
-                    <Calendar size={10} /> {days !== null && days >= 0 ? `${days} дн. использования` : 'истёк'}
-                  </span>
-                </div>
+                <p className="mt-1 text-xs text-slate-500">{s.contact_phone} · {s.address_text}</p>
+                <p className="mt-1 text-[11px] text-slate-400">{new Date(s.created_at).toLocaleDateString('ru-RU')}</p>
               </button>
+            ))}
+          </div>
+        )}
+
+        {/* ===== USERS ===== */}
+        {tab === 'users' && (
+          <div className="space-y-3 animate-fade-in">
+            {users.map((u) => {
+              const matchContractor = contractors.find((c) => c.phone === u.phone || c.email === u.email);
+              return (
+                <div key={u.id} className={`rounded-2xl bg-white p-4 shadow-sm ring-1 ${matchContractor ? 'ring-amber-400 bg-amber-50/50' : 'ring-slate-900/5'}`}>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-sm font-bold text-slate-900">{u.email}</p>
+                    <span className="text-[11px] rounded-full bg-slate-100 px-2 py-0.5 font-semibold text-slate-600">{u.role}</span>
+                  </div>
+                  <p className="mt-1 text-xs text-slate-500">{u.phone} · {t('submissionsCount', lang)}: {u.submissions_count}</p>
+                  {matchContractor && (
+                    <button onClick={() => setDetail(matchContractor)} className="mt-2 text-xs font-semibold text-amber-700 hover:underline">
+                      → Контрагент: {matchContractor.company_name}
+                    </button>
+                  )}
+                  {isSA && (
+                    <button onClick={() => { setChangeRoleModal(u); setNewRole(u.role); }}
+                      className="mt-2 text-xs font-semibold text-emerald-600 hover:underline block">
+                      Изменить тип учётной записи
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {/* ===== ALL SERVICES ===== */}
+        {tab === 'allservices' && (
+          <div className="space-y-3 animate-fade-in">
+            <div className="flex gap-2">
+              {(['category', 'rating', 'calls'] as const).map((s) => (
+                <button key={s} onClick={() => setSortServices(s)}
+                  className={`flex-1 rounded-xl py-2 text-xs font-semibold transition-all ${sortServices === s ? 'bg-emerald-600 text-white' : 'bg-white text-slate-600 ring-1 ring-slate-200'}`}>
+                  {s === 'category' ? t('sortByCategory', lang) : s === 'rating' ? t('sortByRating', lang) : t('sortByCalls', lang)}
+                </button>
+              ))}
+            </div>
+            {sortedAllServices.map((s) => (
+              <div key={s.id} className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-900/5">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="text-sm font-bold text-slate-900">{s.short_name}</p>
+                    <p className="text-xs text-slate-400">{s.categories?.name} · {s.contractors?.company_name}</p>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <div className="flex items-center gap-1 justify-end">
+                      <Stars value={ratingValue(s)} size={11} />
+                      <span className="text-[11px] text-slate-500">{ratingValue(s).toFixed(1)}</span>
+                    </div>
+                    <p className="text-[11px] text-slate-400 mt-0.5">{t('callsCount', lang)}: {s.call_count}</p>
+                  </div>
+                </div>
+              </div>
             ))}
           </div>
         )}
       </main>
 
+      <SideMenu open={menuOpen} onClose={() => setMenuOpen(false)} onAction={handleMenuAction} />
+
+      {/* Contractor detail */}
       <Modal open={!!detail} onClose={() => setDetail(null)}>
         {detail && (() => {
           const sub = subFor(detail.id);
-          const tariff = tariffs.find((t) => t.id === sub?.tariff_id);
+          const tariff = tariffs.find((tf) => tf.id === sub?.tariff_id);
           const myServices = services.filter((s) => s.contractor_id === detail.id);
           return (
             <div className="p-5 space-y-3">
               <h3 className="text-lg font-bold text-slate-900">{detail.company_name}</h3>
               <dl className="grid grid-cols-1 gap-2 rounded-xl bg-slate-50 p-3 text-sm">
-                {[
-                  ['Адрес предприятия', detail.company_address],
-                  ['Адрес оказания услуг', detail.service_address],
-                  ['ИНН', detail.inn],
-                  ['Телефон', detail.phone],
-                  ['E-mail', detail.email],
-                ].map(([k, v]) => (
-                  <div key={k} className="flex gap-2">
-                    <dt className="w-40 shrink-0 text-slate-400">{k}:</dt>
-                    <dd className="text-slate-700 break-all">{v}</dd>
-                  </div>
+                {[['Адрес предприятия', detail.company_address], ['Адрес услуг', detail.service_address], ['ИНН', detail.inn], ['Телефон', detail.phone], ['E-mail', detail.email]].map(([k, v]) => (
+                  <div key={k} className="flex gap-2"><dt className="w-36 shrink-0 text-slate-400">{k}:</dt><dd className="text-slate-700 break-all">{v}</dd></div>
                 ))}
               </dl>
               <div className="flex gap-2">
-                <div className="flex-1 rounded-xl bg-slate-50 p-3">
-                  <p className="text-xs text-slate-400">Тариф</p>
-                  <p className="text-sm font-bold text-slate-900">{tariff?.name ?? '—'}</p>
-                </div>
-                <div className="flex-1 rounded-xl bg-slate-50 p-3">
-                  <p className="text-xs text-slate-400">Услуг</p>
-                  <p className="text-sm font-bold text-slate-900">{myServices.length}</p>
-                </div>
+                <div className="flex-1 rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-400">Тариф</p><p className="text-sm font-bold text-slate-900">{tariff?.name ?? '—'}</p></div>
+                <div className="flex-1 rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-400">Услуг</p><p className="text-sm font-bold text-slate-900">{myServices.length}</p></div>
               </div>
               {sub && (
                 <div className="rounded-xl bg-slate-50 p-3 text-sm">
                   <p className="text-xs text-slate-400">Оплата</p>
-                  <p className="font-semibold text-slate-700">
-                    {new Date(sub.payment_date).toLocaleDateString('ru-RU')} · {sub.paid_amount.toLocaleString('ru-RU')} ₽
-                    {sub.paid_until && ` · до ${new Date(sub.paid_until).toLocaleDateString('ru-RU')}`}
-                  </p>
+                  <p className="font-semibold text-slate-700">{new Date(sub.payment_date).toLocaleDateString('ru-RU')} · {sub.paid_amount.toLocaleString('ru-RU')} ₽{sub.paid_until ? ` · до ${new Date(sub.paid_until).toLocaleDateString('ru-RU')}` : ''}</p>
                 </div>
               )}
               <div className="flex gap-2">
-                <button onClick={() => { setPayForm({ tariff_id: tariff?.id ?? tariffs[0]?.id ?? '', amount: tariff?.price_per_month ?? 0, months: 1 }); setPayOpen(true); }} className="flex-1 rounded-xl bg-emerald-600 py-3 text-sm font-semibold text-white hover:bg-emerald-700 transition-colors">
+                <button onClick={() => { setPayForm({ tariff_id: tariff?.id ?? tariffs[0]?.id ?? '', amount: tariff?.price_per_month ?? 0, months: 1 }); setPayOpen(true); }}
+                  className="flex-1 rounded-xl bg-emerald-600 py-3 text-sm font-semibold text-white hover:bg-emerald-700 transition-colors">
                   Внести оплату
                 </button>
-                <button onClick={() => toggleBlock(detail)} className={`rounded-xl px-4 py-3 text-sm font-semibold transition-colors ${detail.is_blocked ? 'bg-emerald-50 text-emerald-600 hover:bg-emerald-100' : 'bg-rose-50 text-rose-600 hover:bg-rose-100'}`}>
-                  {detail.is_blocked ? 'Разблокировать' : 'Заблокировать'}
+                <button onClick={() => toggleBlock(detail)}
+                  className={`rounded-xl px-4 py-3 text-sm font-semibold transition-colors ${detail.is_blocked ? 'bg-emerald-50 text-emerald-600 hover:bg-emerald-100' : 'bg-rose-50 text-rose-600 hover:bg-rose-100'}`}>
+                  {detail.is_blocked ? t('unblock', lang) : t('block', lang)}
                 </button>
               </div>
             </div>
@@ -469,11 +559,13 @@ export function AdminApp({ onOpenRole }: AdminAppProps) {
         })()}
       </Modal>
 
+      {/* Pay modal */}
       <Modal open={payOpen} onClose={() => setPayOpen(false)}>
         <div className="p-5 space-y-3">
           <h3 className="text-lg font-bold text-slate-900">Оплата тарифа</h3>
-          <select value={payForm.tariff_id} onChange={(e) => setPayForm((p) => ({ ...p, tariff_id: e.target.value, amount: tariffs.find((t) => t.id === e.target.value)?.price_per_month ?? 0 }))} className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-emerald-500">
-            {tariffs.map((t) => <option key={t.id} value={t.id}>{t.name} — {t.price_per_month.toLocaleString('ru-RU')} ₽/мес</option>)}
+          <select value={payForm.tariff_id} onChange={(e) => setPayForm((p) => ({ ...p, tariff_id: e.target.value, amount: tariffs.find((tf) => tf.id === e.target.value)?.price_per_month ?? 0 }))}
+            className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-emerald-500">
+            {tariffs.map((tf) => <option key={tf.id} value={tf.id}>{tf.name} — {tf.price_per_month.toLocaleString('ru-RU')} ₽/мес</option>)}
           </select>
           <label className="block rounded-xl border border-slate-200 px-3 py-2.5">
             <span className="text-xs text-slate-400">Месяцев</span>
@@ -483,30 +575,19 @@ export function AdminApp({ onOpenRole }: AdminAppProps) {
             <span className="text-xs text-slate-400">Сумма, ₽</span>
             <input type="number" value={payForm.amount} onChange={(e) => setPayForm((p) => ({ ...p, amount: Number(e.target.value) }))} className="w-full text-sm font-medium outline-none" />
           </label>
-          <button onClick={registerPayment} className="w-full rounded-xl bg-emerald-600 py-3 text-sm font-semibold text-white hover:bg-emerald-700 transition-colors">
-            Зарегистрировать оплату
-          </button>
+          <button onClick={registerPayment} className="w-full rounded-xl bg-emerald-600 py-3 text-sm font-semibold text-white hover:bg-emerald-700 transition-colors">Зарегистрировать оплату</button>
         </div>
       </Modal>
 
+      {/* Category edit modal */}
       <Modal open={!!catEdit} onClose={() => setCatEdit(null)}>
         {catEdit && (
           <div className="p-5 space-y-3">
             <h3 className="text-lg font-bold text-slate-900">{catEdit.id ? 'Редактировать категорию' : 'Новая категория'}</h3>
-            <input
-              value={catEdit.name}
-              onChange={(e) => setCatEdit((c) => c && { ...c, name: e.target.value })}
-              placeholder="Название категории"
-              className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-emerald-500"
-            />
+            <input value={catEdit.name} onChange={(e) => setCatEdit((c) => c && { ...c, name: e.target.value })} placeholder="Название" className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-emerald-500" />
             <label className="block rounded-xl border border-slate-200 px-3 py-2.5">
-              <span className="text-xs text-slate-400">Порядок сортировки</span>
-              <input
-                type="number"
-                value={catEdit.sort_order}
-                onChange={(e) => setCatEdit((c) => c && { ...c, sort_order: Number(e.target.value) })}
-                className="w-full text-sm font-medium outline-none"
-              />
+              <span className="text-xs text-slate-400">Порядок</span>
+              <input type="number" value={catEdit.sort_order} onChange={(e) => setCatEdit((c) => c && { ...c, sort_order: Number(e.target.value) })} className="w-full text-sm font-medium outline-none" />
             </label>
             <div>
               <p className="mb-2 text-xs text-slate-400">Иконка</p>
@@ -514,33 +595,26 @@ export function AdminApp({ onOpenRole }: AdminAppProps) {
                 {Object.keys(CATEGORY_ICONS).map((icon) => {
                   const Icon = CATEGORY_ICONS[icon];
                   return (
-                    <button
-                      key={icon}
-                      onClick={() => setCatEdit((c) => c && { ...c, icon })}
-                      className={`flex h-10 w-10 items-center justify-center rounded-xl transition-all ${
-                        catEdit.icon === icon ? 'bg-emerald-600 text-white shadow' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
-                      }`}
-                      aria-label={icon}
-                    >
+                    <button key={icon} onClick={() => setCatEdit((c) => c && { ...c, icon })}
+                      className={`flex h-10 w-10 items-center justify-center rounded-xl transition-all ${catEdit.icon === icon ? 'bg-emerald-600 text-white shadow' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}>
                       <Icon size={18} />
                     </button>
                   );
                 })}
               </div>
             </div>
-            <button onClick={saveCategory} className="w-full rounded-xl bg-emerald-600 py-3 text-sm font-semibold text-white hover:bg-emerald-700 transition-colors">
-              Сохранить категорию
-            </button>
+            <button onClick={saveCategory} className="w-full rounded-xl bg-emerald-600 py-3 text-sm font-semibold text-white hover:bg-emerald-700 transition-colors">Сохранить</button>
           </div>
         )}
       </Modal>
 
+      {/* Tariff edit modal */}
       <Modal open={!!tariffEdit} onClose={() => setTariffEdit(null)}>
         {tariffEdit && (
           <div className="p-5 space-y-3">
             <h3 className="text-lg font-bold text-slate-900">{tariffEdit.id ? 'Редактировать тариф' : 'Новый тариф'}</h3>
-            <input value={tariffEdit.name} onChange={(e) => setTariffEdit((t) => t && { ...t, name: e.target.value })} placeholder="Название тарифа" className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-emerald-500" />
-            <textarea value={tariffEdit.description} onChange={(e) => setTariffEdit((t) => t && { ...t, description: e.target.value })} placeholder="Подробное описание" rows={2} className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-emerald-500" />
+            <input value={tariffEdit.name} onChange={(e) => setTariffEdit((t) => t && { ...t, name: e.target.value })} placeholder="Название" className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-emerald-500" />
+            <textarea value={tariffEdit.description} onChange={(e) => setTariffEdit((t) => t && { ...t, description: e.target.value })} placeholder="Описание" rows={2} className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-emerald-500" />
             <div className="flex gap-2">
               <label className="flex-1 rounded-xl border border-slate-200 px-3 py-2">
                 <span className="text-xs text-slate-400">Цена, ₽/мес</span>
@@ -554,21 +628,11 @@ export function AdminApp({ onOpenRole }: AdminAppProps) {
             <div className="flex gap-4">
               <label className="inline-flex items-center gap-2 text-sm text-slate-600">
                 <input type="checkbox" checked={tariffEdit.unlimited} onChange={(e) => setTariffEdit((t) => t && { ...t, unlimited: e.target.checked })} className="h-4 w-4 accent-emerald-600" />
-                Бессрочный (без срока действия)
+                Бессрочный
               </label>
               <label className="inline-flex items-center gap-2 text-sm text-slate-600">
                 <input type="checkbox" checked={tariffEdit.yearly_prepay} onChange={(e) => setTariffEdit((t) => t && { ...t, yearly_prepay: e.target.checked })} className="h-4 w-4 accent-emerald-600" />
-                Предоплата за год
-              </label>
-            </div>
-            <div className="flex gap-2">
-              <label className="flex-1 rounded-xl border border-slate-200 px-3 py-2">
-                <span className="text-xs text-slate-400">Действует с</span>
-                <input type="date" value={tariffEdit.valid_from} onChange={(e) => setTariffEdit((t) => t && { ...t, valid_from: e.target.value })} className="w-full text-sm outline-none" />
-              </label>
-              <label className="flex-1 rounded-xl border border-slate-200 px-3 py-2">
-                <span className="text-xs text-slate-400">по</span>
-                <input type="date" value={tariffEdit.valid_to} onChange={(e) => setTariffEdit((t) => t && { ...t, valid_to: e.target.value })} className="w-full text-sm outline-none" />
+                Оплата за год
               </label>
             </div>
             <select value={tariffEdit.status} onChange={(e) => setTariffEdit((t) => t && { ...t, status: e.target.value as Tariff['status'] })} className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-emerald-500">
@@ -576,20 +640,76 @@ export function AdminApp({ onOpenRole }: AdminAppProps) {
               <option value="upcoming">Будущий</option>
               <option value="archived">Архивный</option>
             </select>
-            <div className="rounded-xl bg-rose-50 border border-rose-100 p-3 space-y-2">
-              <p className="text-xs font-semibold text-rose-600">Скидка по календарю</p>
-              <div className="flex gap-2">
-                <input type="number" value={tariffEdit.discount_percent} onChange={(e) => setTariffEdit((t) => t && { ...t, discount_percent: Number(e.target.value) })} placeholder="%" className="w-20 rounded-lg border border-rose-200 px-3 py-2 text-sm outline-none" />
-                <input type="date" value={tariffEdit.discount_from} onChange={(e) => setTariffEdit((t) => t && { ...t, discount_from: e.target.value })} className="flex-1 rounded-lg border border-rose-200 px-2 py-2 text-xs outline-none" />
-                <input type="date" value={tariffEdit.discount_to} onChange={(e) => setTariffEdit((t) => t && { ...t, discount_to: e.target.value })} className="flex-1 rounded-lg border border-rose-200 px-2 py-2 text-xs outline-none" />
+            <button onClick={saveTariff} className="w-full rounded-xl bg-emerald-600 py-3 text-sm font-semibold text-white hover:bg-emerald-700 transition-colors">Сохранить тариф</button>
+          </div>
+        )}
+      </Modal>
+
+      {/* Pending service detail */}
+      <Modal open={!!pendingDetail} onClose={() => setPendingDetail(null)}>
+        {pendingDetail && (
+          <div className="p-5 space-y-3">
+            <h3 className="text-lg font-bold text-slate-900">{pendingDetail.short_name}</h3>
+            <dl className="grid gap-2 rounded-xl bg-slate-50 p-3 text-sm">
+              {[['Телефон', pendingDetail.contact_phone], ['Адрес', pendingDetail.address_text], ['Дата', new Date(pendingDetail.created_at).toLocaleDateString('ru-RU')]].map(([k, v]) => (
+                <div key={k} className="flex gap-2"><dt className="w-20 shrink-0 text-slate-400">{k}:</dt><dd className="text-slate-700">{v}</dd></div>
+              ))}
+            </dl>
+            {pendingDetail.photos.length > 0 && (
+              <div className="flex gap-2 flex-wrap">
+                {pendingDetail.photos.map((p, i) => <img key={i} src={p.startsWith('http') ? p : supabase.storage.from('service-photos').getPublicUrl(p).data.publicUrl} className="h-20 w-20 rounded-xl object-cover" alt="" />)}
               </div>
+            )}
+            <div className="space-y-2">
+              <p className="text-xs font-semibold text-slate-500">Привязать к контрагенту:</p>
+              <select className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-emerald-500"
+                onChange={(e) => { if (e.target.value) approvePending(pendingDetail, e.target.value); }}>
+                <option value="">— выберите контрагента —</option>
+                {contractors.map((c) => <option key={c.id} value={c.id}>{c.company_name}</option>)}
+              </select>
             </div>
-            <button onClick={saveTariff} className="w-full rounded-xl bg-emerald-600 py-3 text-sm font-semibold text-white hover:bg-emerald-700 transition-colors">
-              Сохранить тариф
+            <button onClick={() => rejectPending(pendingDetail)} className="w-full rounded-xl bg-rose-50 border border-rose-200 py-3 text-sm font-semibold text-rose-600 hover:bg-rose-100 transition-colors inline-flex items-center justify-center gap-2">
+              <XCircle size={16} /> Отклонить
             </button>
           </div>
         )}
       </Modal>
+
+      {/* Text edit modal */}
+      <Modal open={!!textEdit} onClose={() => setTextEdit(null)}>
+        {textEdit && (
+          <div className="p-5 space-y-3">
+            <h3 className="text-lg font-bold text-slate-900">{textLabel[textEdit.key] ?? textEdit.key}</h3>
+            <input value={textEdit.title} onChange={(e) => setTextEdit((x) => x && { ...x, title: e.target.value })} placeholder="Заголовок" className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-emerald-500" />
+            <textarea value={textEdit.content} onChange={(e) => setTextEdit((x) => x && { ...x, content: e.target.value })} rows={8} className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-emerald-500" />
+            <button onClick={saveText} className="w-full rounded-xl bg-emerald-600 py-3 text-sm font-semibold text-white hover:bg-emerald-700 transition-colors">Сохранить</button>
+          </div>
+        )}
+      </Modal>
+
+      {/* Change role modal */}
+      <Modal open={!!changeRoleModal} onClose={() => setChangeRoleModal(null)}>
+        {changeRoleModal && (
+          <div className="p-5 space-y-3">
+            <h3 className="text-lg font-bold text-slate-900">Изменить тип: {changeRoleModal.email}</h3>
+            <select value={newRole} onChange={(e) => setNewRole(e.target.value as Profile['role'])} className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-emerald-500">
+              <option value="user">{t('roleUser', lang)}</option>
+              <option value="contractor">{t('roleContractor', lang)}</option>
+              <option value="admin">{t('roleAdmin', lang)}</option>
+              <option value="super_admin">{t('roleSuperAdmin', lang)}</option>
+            </select>
+            <button onClick={async () => {
+              await supabase.rpc('set_user_role', { target: changeRoleModal.id, new_role: newRole });
+              setUsers((l) => l.map((u) => u.id === changeRoleModal.id ? { ...u, role: newRole } : u));
+              setChangeRoleModal(null);
+            }} className="w-full rounded-xl bg-emerald-600 py-3 text-sm font-semibold text-white hover:bg-emerald-700 transition-colors">
+              Применить
+            </button>
+          </div>
+        )}
+      </Modal>
+
+      <InstructionModal open={instrOpen} onClose={() => setInstrOpen(false)} title={instr.title} content={instr.content} />
     </div>
   );
 }

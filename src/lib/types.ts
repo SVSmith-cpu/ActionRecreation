@@ -1,6 +1,7 @@
 export interface AppSettings {
   radius_options: number[];
   default_radius_km: number;
+  payment_phone: string;
 }
 
 export interface Category {
@@ -19,6 +20,8 @@ export interface Contractor {
   phone: string;
   email: string;
   is_blocked: boolean;
+  qr_url: string | null;
+  user_id: string | null;
   created_at: string;
 }
 
@@ -50,7 +53,7 @@ export interface ContractorTariff {
 
 export interface Service {
   id: string;
-  contractor_id: string;
+  contractor_id: string | null;
   category_id: string | null;
   short_name: string;
   full_name: string;
@@ -66,6 +69,15 @@ export interface Service {
   discount_label: string;
   rating_sum: number;
   rating_count: number;
+  status: 'pending' | 'published' | 'blocked';
+  submitted_by: string | null;
+  address_text: string;
+  lat: number | null;
+  lon: number | null;
+  photos: string[];
+  call_count: number;
+  is_blocked: boolean;
+  created_at: string;
   contractors?: Contractor;
   categories?: Category;
 }
@@ -75,6 +87,22 @@ export interface ServiceRating {
   service_id: string;
   user_key: string;
   value: number;
+}
+
+export interface Profile {
+  id: string;
+  email: string;
+  phone: string;
+  role: 'user' | 'contractor' | 'admin' | 'super_admin';
+  submissions_count: number;
+  created_at: string;
+}
+
+export interface AppText {
+  key: string;
+  title: string;
+  content: string;
+  updated_at: string;
 }
 
 export const getUserKey = (): string => {

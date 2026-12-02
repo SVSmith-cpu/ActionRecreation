@@ -106,6 +106,11 @@ export function ServiceDetailModal({ service, contractor, onClose, onRated }: Se
           <div className="flex gap-2">
             <a
               href={`tel:${(service.contact_phone || contractor.phone).replace(/[^+\d]/g, '')}`}
+              onClick={async () => {
+                await import('@/lib/supabase').then(({ supabase }) =>
+                  supabase.from('services').update({ call_count: service.call_count + 1 }).eq('id', service.id)
+                );
+              }}
               className="flex-1 rounded-xl bg-forest-600 px-4 py-3 text-center text-sm font-semibold text-white shadow hover:bg-forest-700 transition-colors"
             >
               Позвонить и заказать
