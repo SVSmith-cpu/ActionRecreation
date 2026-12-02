@@ -38,7 +38,7 @@ const TEXT_KEYS = [
 
 export function AdminApp({ onBack }: AdminAppProps) {
   const { lang } = useLang();
-  const { profile, signOut } = useSession();
+  const { profile, signOut, manageAccount, refreshProfile } = useSession();
   const isSA = profile?.role === 'super_admin';
 
   const [tab, setTab] = useState<TabId>('main');
@@ -66,6 +66,10 @@ export function AdminApp({ onBack }: AdminAppProps) {
   const [sortServices, setSortServices] = useState<'category' | 'rating' | 'calls'>('category');
   const [changeRoleModal, setChangeRoleModal] = useState<Profile | null>(null);
   const [newRole, setNewRole] = useState<Profile['role']>('user');
+  const [accountTarget, setAccountTarget] = useState<Profile | null>(null);
+  const [accountForm, setAccountForm] = useState({ email: '', password: '' });
+  const [accountError, setAccountError] = useState<string | null>(null);
+  const [accountBusy, setAccountBusy] = useState(false);
 
   const load = async () => {
     const [s, cons, svcs, tfs, subsR, cats, usrs, texts] = await Promise.all([
@@ -202,6 +206,53 @@ export function AdminApp({ onBack }: AdminAppProps) {
     setTextEdit(null);
   };
 
+  const canManageAccount = (target: Profile): boolean => {
+    if (!profile) return false;
+    return target.id === profile.id
+      || profile.role === 'super_admin'
+      || (profile.role === 'admin' && target.role === 'contractor');
+  };
+
+  const openAccountEditor = (target: Profile) => {
+    setAccountTarget(target);
+    setAccountForm({ email: target.email, password: '' });
+    setAccountError(null);
+  };
+
+  const saveAccountChanges = async () => {
+    if (!accountTarget) return;
+    const email = accountForm.email.trim().toLowerCase();
+    const passwordLocked = accountTarget.role === 'super_admin' && accountTarget.id !== profile?.id;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setAccountError('Введите корректный e-mail.');
+      return;
+    }
+    if (accountForm.password && accountForm.password.length < 8) {
+      setAccountError('Новый пароль должен содержать не менее 8 символов.');
+      return;
+    }
+    if (passwordLocked && accountForm.password) {
+      setAccountError('Пароль другого суперадминистратора может менять только он сам.');
+      return;
+    }
+
+    setAccountBusy(true);
+    setAccountError(null);
+    const error = await manageAccount(accountTarget.id, {
+      email,
+      ...(accountForm.password && !passwordLocked ? { password: accountForm.password } : {}),
+    });
+    setAccountBusy(false);
+    if (error) {
+      setAccountError(error);
+      return;
+    }
+
+    setUsers((list) => list.map((user) => user.id === accountTarget.id ? { ...user, email } : user));
+    if (accountTarget.id === profile?.id) await refreshProfile();
+    setAccountTarget(null);
+  };
+
   const handleMenuAction = (action: MenuAction) => {
     if (action === 'home') onBack();
     else if (action === 'logout') signOut();
@@ -295,6 +346,9 @@ export function AdminApp({ onBack }: AdminAppProps) {
                   <dd className="font-medium text-slate-900">{new Date(profile.created_at).toLocaleDateString('ru-RU')}</dd>
                 </div>
               </dl>
+              <button onClick={() => openAccountEditor(profile)} className="mt-3 w-full rounded-xl bg-emerald-600 py-3 text-sm font-semibold text-white hover:bg-emerald-700 transition-colors">
+                Изменить e-mail и пароль
+              </button>
             </div>
           </div>
         )}
@@ -488,6 +542,11 @@ export function AdminApp({ onBack }: AdminAppProps) {
                   {matchContractor && (
                     <button onClick={() => setDetail(matchContractor)} className="mt-2 text-xs font-semibold text-amber-700 hover:underline">
                       → Контрагент: {matchContractor.company_name}
+                    </button>
+                  )}
+                  {canManageAccount(u) && (
+                    <button onClick={() => openAccountEditor(u)} className="mt-2 text-xs font-semibold text-emerald-600 hover:underline block">
+                      Изменить e-mail и пароль
                     </button>
                   )}
                   {isSA && (
@@ -699,6 +758,36 @@ export function AdminApp({ onBack }: AdminAppProps) {
             <input value={textEdit.title} onChange={(e) => setTextEdit((x) => x && { ...x, title: e.target.value })} placeholder="Заголовок" className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-emerald-500" />
             <textarea value={textEdit.content} onChange={(e) => setTextEdit((x) => x && { ...x, content: e.target.value })} rows={8} className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-emerald-500" />
             <button onClick={saveText} className="w-full rounded-xl bg-emerald-600 py-3 text-sm font-semibold text-white hover:bg-emerald-700 transition-colors">Сохранить</button>
+          </div>
+        )}
+      </Modal>
+
+      {/* Account details modal */}
+      <Modal open={!!accountTarget} onClose={() => { if (!accountBusy) setAccountTarget(null); }}>
+        {accountTarget && (
+          <div className="p-5 space-y-3">
+            <h3 className="text-lg font-bold text-slate-900">Данные учётной записи</h3>
+            <p className="text-xs text-slate-500">{accountTarget.email}</p>
+            <label className="block rounded-xl border border-slate-200 px-3 py-2.5">
+              <span className="text-xs text-slate-400">E-mail</span>
+              <input type="email" value={accountForm.email} onChange={(e) => setAccountForm((form) => ({ ...form, email: e.target.value }))}
+                className="mt-1 w-full text-sm font-medium text-slate-900 outline-none" />
+            </label>
+            <label className="block rounded-xl border border-slate-200 px-3 py-2.5">
+              <span className="text-xs text-slate-400">Новый пароль</span>
+              <input type="password" value={accountForm.password} disabled={accountTarget.role === 'super_admin' && accountTarget.id !== profile?.id}
+                onChange={(e) => setAccountForm((form) => ({ ...form, password: e.target.value }))}
+                placeholder={accountTarget.role === 'super_admin' && accountTarget.id !== profile?.id ? 'Меняется только владельцем' : 'Не менее 8 символов'}
+                className="mt-1 w-full text-sm font-medium text-slate-900 outline-none disabled:cursor-not-allowed disabled:text-slate-400" />
+            </label>
+            {accountTarget.role === 'super_admin' && accountTarget.id !== profile?.id && (
+              <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800">Пароль другого суперадминистратора может менять только он сам.</p>
+            )}
+            {accountError && <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-700">{accountError}</p>}
+            <button onClick={saveAccountChanges} disabled={accountBusy}
+              className="w-full rounded-xl bg-emerald-600 py-3 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50 transition-colors">
+              {accountBusy ? 'Сохранение…' : 'Сохранить изменения'}
+            </button>
           </div>
         )}
       </Modal>

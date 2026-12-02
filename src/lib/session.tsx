@@ -12,6 +12,7 @@ interface SessionCtx {
   signOut: () => Promise<void>;
   deleteProfile: () => Promise<void>;
   changePassword: (newPassword: string) => Promise<string | null>;
+  manageAccount: (targetId: string, changes: { email?: string; password?: string }) => Promise<string | null>;
   refreshProfile: () => Promise<void>;
 }
 
@@ -24,6 +25,7 @@ const Ctx = createContext<SessionCtx>({
   signOut: async () => {},
   deleteProfile: async () => {},
   changePassword: async () => null,
+  manageAccount: async () => null,
   refreshProfile: async () => {},
 });
 
@@ -103,6 +105,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     await supabase.auth.signOut();
   };
 
+  const manageAccount = async (targetId: string, changes: { email?: string; password?: string }): Promise<string | null> => {
+    const { error } = await supabase.functions.invoke('manage-user-account', {
+      body: { targetId, ...changes },
+    });
+    if (error) return 'Не удалось обновить данные учётной записи.';
+    return null;
+  };
+
   const deleteProfile = async () => {
     if (!user) return;
     await supabase.from('profiles').delete().eq('id', user.id);
@@ -116,7 +126,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <Ctx.Provider value={{ user, profile, loading, signIn, signUp, signOut, deleteProfile, changePassword, refreshProfile }}>
+    <Ctx.Provider value={{ user, profile, loading, signIn, signUp, signOut, deleteProfile, changePassword, manageAccount, refreshProfile }}>
       {children}
     </Ctx.Provider>
   );
