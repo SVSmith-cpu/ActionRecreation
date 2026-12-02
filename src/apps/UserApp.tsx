@@ -89,11 +89,15 @@ export function UserApp({ onEnterAdmin, onEnterContractor }: UserAppProps) {
   const visibleCategories = useMemo(() => {
     const serviceCategoryIds = new Set(
       services
-        .filter((service) => !service.is_blocked && !service.contractors?.is_blocked && service.category_id)
+        .filter((service) => {
+          if (service.is_blocked || service.contractors?.is_blocked || !service.category_id) return false;
+          const distance = distances[service.contractor_id ?? ''] ?? 99;
+          return distance <= radius;
+        })
         .map((service) => service.category_id as string)
     );
     return categories.filter((category) => serviceCategoryIds.has(category.id));
-  }, [categories, services]);
+  }, [categories, services, distances, radius]);
 
   const updateCategoryScroll = () => {
     const element = categoryScrollerRef.current;
@@ -107,7 +111,7 @@ export function UserApp({ onEnterAdmin, onEnterContractor }: UserAppProps) {
   useEffect(() => {
     const frame = window.requestAnimationFrame(updateCategoryScroll);
     return () => window.cancelAnimationFrame(frame);
-  }, [categories.length]);
+  }, [visibleCategories.length]);
 
   const scrollCategories = (direction: number) => {
     categoryScrollerRef.current?.scrollBy({ left: direction * 220, behavior: 'smooth' });
@@ -176,10 +180,11 @@ export function UserApp({ onEnterAdmin, onEnterContractor }: UserAppProps) {
     else if (action === 'tariff') onEnterContractor();
   };
 
-  const handleCategoryClick = async (catId: string) => {
+  const handleCategoryClick = (catId: string) => {
     setActiveCat(catId);
+    setCategoryMenuOpen(false);
     if (catId !== 'all') {
-      await supabase.from('category_clicks').insert({ category_id: catId });
+      void supabase.from('category_clicks').insert({ category_id: catId });
     }
   };
 
