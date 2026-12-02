@@ -6,6 +6,8 @@ import { Stars } from '@/components/Stars';
 import { Modal } from '@/components/Modal';
 import { QrScannerModal } from '@/components/QrScannerModal';
 import { serviceImageUrl } from '@/lib/imageUrl';
+import { useLang } from '@/lib/langContext';
+import { t } from '@/lib/i18n';
 
 interface ServiceDetailModalProps {
   service: Service | null;
@@ -16,6 +18,7 @@ interface ServiceDetailModalProps {
 
 export function ServiceDetailModal({ service, contractor, onClose, onRated }: ServiceDetailModalProps) {
   const [scanOpen, setScanOpen] = useState(false);
+  const { lang } = useLang();
   const [scanError, setScanError] = useState<string | null>(null);
   const [rateOpen, setRateOpen] = useState(false);
   const [chosen, setChosen] = useState<number | null>(null);
@@ -31,7 +34,7 @@ export function ServiceDetailModal({ service, contractor, onClose, onRated }: Se
       setScanError(null);
       setRateOpen(true);
     } else {
-      setScanError('QR-код не совпадает с QR-кодом контрагента этой услуги. Попросите контрагента показать код ещё раз.');
+      setScanError(t('qrMismatch', lang));
     }
   };
 
@@ -51,7 +54,7 @@ export function ServiceDetailModal({ service, contractor, onClose, onRated }: Se
           <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
           {service.discount_percent > 0 && (
             <span className="absolute top-3 left-3 rounded-full bg-rose-500 px-2.5 py-1 text-xs font-bold text-white">
-              −{service.discount_percent}% · {service.discount_label || 'Скидка'}
+              −{service.discount_percent}% · {service.discount_label || t('cardDiscount', lang)}
             </span>
           )}
         </div>
@@ -77,24 +80,24 @@ export function ServiceDetailModal({ service, contractor, onClose, onRated }: Se
                 {service.price.toLocaleString('ru-RU')} ₽
               </span>
             )}
-            <span className="text-sm text-slate-500">/ {service.unit}</span>
+            <span className="text-sm text-slate-500">{t('unitRuble', lang, { unit: service.unit })}</span>
           </div>
 
           <dl className="grid grid-cols-1 gap-2 rounded-xl bg-slate-50 p-3 text-sm">
             <div className="flex gap-2">
-              <dt className="w-24 shrink-0 text-slate-400">Адрес:</dt>
+              <dt className="w-24 shrink-0 text-slate-400">{t('detailAddress', lang)}</dt>
               <dd className="text-slate-700">{contractor.service_address}</dd>
             </div>
             <div className="flex gap-2">
-              <dt className="w-24 shrink-0 text-slate-400">Время:</dt>
+              <dt className="w-24 shrink-0 text-slate-400">{t('detailTime', lang)}</dt>
               <dd className="text-slate-700">{service.time_range}</dd>
             </div>
             <div className="flex gap-2">
-              <dt className="w-24 shrink-0 text-slate-400">Предприятие:</dt>
+              <dt className="w-24 shrink-0 text-slate-400">{t('detailCompany', lang)}</dt>
               <dd className="text-slate-700">{contractor.company_name}</dd>
             </div>
             <div className="flex gap-2">
-              <dt className="w-24 shrink-0 text-slate-400">Телефон:</dt>
+              <dt className="w-24 shrink-0 text-slate-400">{t('detailPhone', lang)}</dt>
               <dd className="text-slate-700">{service.contact_phone || contractor.phone}</dd>
             </div>
             <div className="flex gap-2">
@@ -113,7 +116,7 @@ export function ServiceDetailModal({ service, contractor, onClose, onRated }: Se
               }}
               className="flex-1 rounded-xl bg-forest-600 px-4 py-3 text-center text-sm font-semibold text-white shadow hover:bg-forest-700 transition-colors"
             >
-              Позвонить и заказать
+              {t('callAndOrder', lang)}
             </a>
             <button
               onClick={() => {
@@ -123,7 +126,7 @@ export function ServiceDetailModal({ service, contractor, onClose, onRated }: Se
               className="inline-flex items-center gap-2 rounded-xl border border-forest-600 px-4 py-3 text-sm font-semibold text-forest-700 hover:bg-forest-50 transition-colors"
             >
               <QrCode size={16} />
-              Оценить
+              {t('rateButton', lang)}
             </button>
           </div>
 
@@ -142,8 +145,8 @@ export function ServiceDetailModal({ service, contractor, onClose, onRated }: Se
 
       <Modal open={rateOpen} onClose={() => setRateOpen(false)}>
         <div className="p-5 text-center space-y-4">
-          <h3 className="text-lg font-bold text-slate-900">Оцените услугу</h3>
-          <p className="text-sm text-slate-500">Нажмите на звёздочку: 1 — плохо, 5 — отлично</p>
+          <h3 className="text-lg font-bold text-slate-900">{t('rateTitle', lang)}</h3>
+          <p className="text-sm text-slate-500">{t('rateHint', lang)}</p>
           <div className="flex justify-center scale-150 my-4">
             <Stars value={chosen ?? 0} size={28} onChange={(v) => setChosen(v)} />
           </div>
@@ -152,7 +155,7 @@ export function ServiceDetailModal({ service, contractor, onClose, onRated }: Se
             onClick={() => chosen && submitRating(chosen)}
             className="w-full rounded-xl bg-forest-600 px-4 py-3 text-sm font-semibold text-white shadow hover:bg-forest-700 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
           >
-            Отправить оценку
+            {t('rateSubmit', lang)}
           </button>
         </div>
       </Modal>

@@ -1,5 +1,7 @@
 import type { Service } from '@/lib/types';
 import { supabase } from '@/lib/supabase';
+import { useLang } from '@/lib/langContext';
+import { t } from '@/lib/i18n';
 
 interface ServiceCardProps {
   service: Service;
@@ -19,6 +21,7 @@ function getImageSrc(service: Service): string | null {
 }
 
 export function ServiceCard({ service, distanceKm, onOpen }: ServiceCardProps) {
+  const { lang } = useLang();
   const imgSrc = getImageSrc(service);
 
   return (
@@ -54,7 +57,7 @@ export function ServiceCard({ service, distanceKm, onOpen }: ServiceCardProps) {
       {/* price bottom-left */}
       {service.price > 0 && (
         <span className="absolute bottom-2.5 left-2.5 text-sm font-bold text-white drop-shadow">
-          {service.price.toLocaleString('ru-RU')} ₽ / {service.unit}
+          {service.price.toLocaleString(lang === 'en' ? 'en-US' : lang === 'zh' ? 'zh-CN' : 'ru-RU')} {t('unitRuble', lang, { unit: service.unit })}
         </span>
       )}
 

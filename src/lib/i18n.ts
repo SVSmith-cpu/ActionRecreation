@@ -121,6 +121,17 @@ const T = {
   pushSentNote: { ru: 'Уведомление отправлено администратору', en: 'Notification sent to admin', zh: '通知已发送给管理员' },
   callsCount: { ru: 'звонков', en: 'calls', zh: '通话' },
   rating: { ru: 'Рейтинг', en: 'Rating', zh: '评分' },
+  unitRuble: { ru: '₽ / {unit}', en: '₽ / {unit}', zh: '₽ / {unit}' },
+  cardDiscount: { ru: 'Скидка', en: 'Discount', zh: '折扣' },
+  detailAddress: { ru: 'Адрес:', en: 'Address:', zh: '地址：' },
+  detailTime: { ru: 'Время:', en: 'Time:', zh: '时间：' },
+  detailCompany: { ru: 'Предприятие:', en: 'Company:', zh: '企业：' },
+  detailPhone: { ru: 'Телефон:', en: 'Phone:', zh: '电话：' },
+  rateTitle: { ru: 'Оцените услугу', en: 'Rate the service', zh: '为服务评分' },
+  rateHint: { ru: 'Нажмите на звёздочку: 1 — плохо, 5 — отлично', en: 'Tap a star: 1 — poor, 5 — excellent', zh: '点击星标：1 — 差，5 — 优秀' },
+  rateSubmit: { ru: 'Отправить оценку', en: 'Submit rating', zh: '提交评分' },
+  rateButton: { ru: 'Оценить', en: 'Rate', zh: '评分' },
+  qrMismatch: { ru: 'QR-код не совпадает с QR-кодом контрагента этой услуги. Попросите контрагента показать код ещё раз.', en: 'The QR code does not match the contractor\u0027s QR code for this service. Please ask the contractor to show the code again.', zh: '二维码与该服务承包商的二维码不符。请让承包商再次出示二维码。' },
 };
 
 export type TKey = keyof typeof T;
