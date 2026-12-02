@@ -16,7 +16,7 @@ import { useSession } from '@/lib/session';
 import { t } from '@/lib/i18n';
 import { Stars } from '@/components/Stars';
 
-type TabId = 'main' | 'contractors' | 'tariffs' | 'categories' | 'review' | 'users' | 'allservices';
+type TabId = 'main' | 'profile' | 'contractors' | 'tariffs' | 'categories' | 'review' | 'users' | 'allservices';
 
 interface AdminAppProps {
   onBack: () => void;
@@ -205,6 +205,7 @@ export function AdminApp({ onBack }: AdminAppProps) {
   const handleMenuAction = (action: MenuAction) => {
     if (action === 'home') onBack();
     else if (action === 'logout') signOut();
+    else if (action === 'profile') setTab('profile');
     else if (['main', 'contractors', 'review', 'categories', 'tariffs', 'users', 'services'].includes(action)) {
       const map: Record<string, TabId> = { main: 'main', contractors: 'contractors', review: 'review', categories: 'categories', tariffs: 'tariffs', users: 'users', services: 'allservices' };
       setTab(map[action] ?? 'main');
@@ -262,6 +263,41 @@ export function AdminApp({ onBack }: AdminAppProps) {
       </header>
 
       <main className="px-4 pt-4 space-y-3">
+
+        {/* ===== PROFILE ===== */}
+        {tab === 'profile' && profile && (
+          <div className="space-y-3 animate-fade-in">
+            <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-900/5">
+              <div className="flex items-center gap-3">
+                <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+                  <ShieldCheck size={22} />
+                </span>
+                <div>
+                  <p className="text-sm font-bold text-slate-900">Профиль администратора</p>
+                  <p className="text-xs text-slate-400">Данные текущей учётной записи</p>
+                </div>
+              </div>
+              <dl className="mt-4 space-y-2 rounded-xl bg-slate-50 p-3 text-sm">
+                <div className="flex gap-3">
+                  <dt className="w-28 shrink-0 text-slate-400">E-mail</dt>
+                  <dd className="break-all font-medium text-slate-900">{profile.email}</dd>
+                </div>
+                <div className="flex gap-3">
+                  <dt className="w-28 shrink-0 text-slate-400">Телефон</dt>
+                  <dd className="font-medium text-slate-900">{profile.phone || 'Не указан'}</dd>
+                </div>
+                <div className="flex gap-3">
+                  <dt className="w-28 shrink-0 text-slate-400">Тип учётной записи</dt>
+                  <dd className="font-medium text-slate-900">{isSA ? 'Суперадминистратор' : 'Администратор'}</dd>
+                </div>
+                <div className="flex gap-3">
+                  <dt className="w-28 shrink-0 text-slate-400">Регистрация</dt>
+                  <dd className="font-medium text-slate-900">{new Date(profile.created_at).toLocaleDateString('ru-RU')}</dd>
+                </div>
+              </dl>
+            </div>
+          </div>
+        )}
 
         {/* ===== MAIN ===== */}
         {tab === 'main' && settings && (
