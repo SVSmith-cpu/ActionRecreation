@@ -633,7 +633,6 @@ export function AdminApp({ onBack }: AdminAppProps) {
                 <p className="text-xs font-semibold text-slate-500">Услуги контрагента</p>
                 {myServices.length > 0 ? myServices.map((service) => (
                   <button key={service.id} onClick={() => setServiceDetail(service)} className="flex w-full items-center gap-3 rounded-xl bg-slate-50 p-3 text-left hover:bg-emerald-50 transition-colors">
-                    {service.image_url && <img src={service.image_url} alt="" className="h-12 w-12 shrink-0 rounded-lg object-cover" />}
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-semibold text-slate-900">{service.short_name}</span>
                       <span className="mt-0.5 block text-xs text-slate-400">{service.categories?.name ?? 'Без категории'} · {ratingValue(service).toFixed(1)}</span>
