@@ -193,6 +193,66 @@ export function ContractorApp({ onEnterAdmin, onBack }: ContractorAppProps) {
         {/* ===== PROFILE ===== */}
         {tab === 'profile' && (
           <div className="space-y-3 animate-fade-in">
+            {/* Current tariff card */}
+            <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-900/5">
+              {myTariff ? (() => {
+                const daysLeft = mySub?.paid_until ? daysUntil(mySub.paid_until) : null;
+                const expired = daysLeft !== null && daysLeft <= 0;
+                return (
+                  <>
+                    <div className="flex items-center justify-between">
+                      <p className="text-xs font-medium text-slate-400">Действующий тариф</p>
+                      <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                        expired ? 'bg-rose-100 text-rose-600' : 'bg-emerald-100 text-emerald-700'
+                      }`}>
+                        {expired ? t('tariffExpired', lang) : 'Активен'}
+                      </span>
+                    </div>
+                    <div className="mt-1 flex items-center justify-between gap-2">
+                      <p className="text-lg font-bold text-slate-900">{myTariff.name}</p>
+                      <p className="text-sm font-bold text-amber-600">
+                        {myTariff.price_per_month === 0 ? 'Бесплатно' : `${myTariff.price_per_month.toLocaleString('ru-RU')} ₽/мес`}
+                      </p>
+                    </div>
+                    <div className="mt-3 grid grid-cols-2 gap-2">
+                      <div className="rounded-xl bg-amber-50 p-2.5">
+                        <p className="text-[11px] text-slate-400">Срок действия</p>
+                        <p className="inline-flex items-center gap-1 text-sm font-bold text-slate-900">
+                          <Clock size={13} className="text-amber-600" />
+                          {mySub?.paid_until
+                            ? (expired
+                              ? t('tariffExpired', lang)
+                              : t('tariffDaysLeft', lang, { n: daysLeft ?? 0 }))
+                            : 'Бессрочно'}
+                        </p>
+                      </div>
+                      <div className="rounded-xl bg-amber-50 p-2.5">
+                        <p className="text-[11px] text-slate-400">Услуги</p>
+                        <p className="text-sm font-bold text-slate-900">
+                          {myServices.length} из {myTariff.unlimited ? '∞' : myTariff.max_services}
+                        </p>
+                      </div>
+                    </div>
+                    {limitReached && (
+                      <p className="mt-2 rounded-xl bg-amber-100 border border-amber-200 px-3 py-2 text-xs text-amber-800">
+                        Достигнут лимит услуг тарифа. Приобретите тариф выше во вкладке «Тариф».
+                      </p>
+                    )}
+                  </>
+                );
+              })() : (
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-semibold text-slate-900">Тариф не подключён</p>
+                    <p className="text-xs text-slate-400">Подключите тариф, чтобы публиковать услуги</p>
+                  </div>
+                  <button onClick={() => setTab('tariff')} className="shrink-0 rounded-xl bg-amber-500 px-3 py-2 text-xs font-semibold text-white hover:bg-amber-600 transition-colors">
+                    Выбрать тариф
+                  </button>
+                </div>
+              )}
+            </div>
+
             <div className="flex items-center justify-between rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-900/5">
               <div className="flex items-center gap-3">
                 <QrCode className="text-amber-500" size={24} />
