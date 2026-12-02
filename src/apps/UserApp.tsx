@@ -121,7 +121,6 @@ export function UserApp({ onEnterAdmin, onEnterContractor }: UserAppProps) {
     const element = categoryScrollerRef.current;
     if (!element) return;
     categoryDragRef.current = { active: true, startX: event.clientX, startScroll: element.scrollLeft, moved: false };
-    element.setPointerCapture(event.pointerId);
   };
 
   const moveCategoryDrag = (event: React.PointerEvent<HTMLDivElement>) => {
