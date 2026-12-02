@@ -592,7 +592,12 @@ export function AdminApp({ onBack }: AdminAppProps) {
               ))}
             </div>
             {sortedAllServices.map((s) => (
-              <div key={s.id} className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-900/5">
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => setServiceDetail(s)}
+                className="w-full rounded-2xl bg-white p-4 text-left shadow-sm ring-1 ring-slate-900/5 hover:shadow-md transition-shadow"
+              >
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <p className="text-sm font-bold text-slate-900">{s.short_name}</p>
@@ -606,7 +611,7 @@ export function AdminApp({ onBack }: AdminAppProps) {
                     <p className="text-[11px] text-slate-400 mt-0.5">{t('callsCount', lang)}: {s.call_count}</p>
                   </div>
                 </div>
-              </div>
+              </button>
             ))}
           </div>
         )}
@@ -662,16 +667,17 @@ export function AdminApp({ onBack }: AdminAppProps) {
                   {detail.is_blocked ? t('unblock', lang) : t('block', lang)}
                 </button>
               </div>
-              <ServiceDetailModal
-                service={serviceDetail}
-                contractor={detail}
-                onClose={() => setServiceDetail(null)}
-                onRated={handleServiceRated}
-              />
             </div>
           );
         })()}
       </Modal>
+
+      <ServiceDetailModal
+        service={serviceDetail}
+        contractor={serviceDetail?.contractors ?? contractors.find((contractor) => contractor.id === serviceDetail?.contractor_id) ?? null}
+        onClose={() => setServiceDetail(null)}
+        onRated={handleServiceRated}
+      />
 
       {/* Pay modal */}
       <Modal open={payOpen} onClose={() => setPayOpen(false)}>
