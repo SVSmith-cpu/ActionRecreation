@@ -5,7 +5,7 @@ import {
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import type { AppSettings, AppText, Category, Contractor, ContractorTariff, Profile, Service, Tariff } from '@/lib/types';
-import { ratingValue } from '@/lib/types';
+import { getUserKey, ratingValue } from '@/lib/types';
 import { Modal } from '@/components/Modal';
 import { InstructionModal } from '@/components/InstructionModal';
 import { LangSwitcher } from '@/components/LangSwitcher';
@@ -15,6 +15,7 @@ import { useLang } from '@/lib/langContext';
 import { useSession } from '@/lib/session';
 import { t } from '@/lib/i18n';
 import { Stars } from '@/components/Stars';
+import { ServiceDetailModal } from '@/components/ServiceDetailModal';
 
 type TabId = 'main' | 'profile' | 'contractors' | 'tariffs' | 'categories' | 'review' | 'users' | 'allservices';
 
@@ -54,6 +55,7 @@ export function AdminApp({ onBack }: AdminAppProps) {
   const [appTexts, setAppTexts] = useState<AppText[]>([]);
   const [textEdit, setTextEdit] = useState<AppText | null>(null);
   const [detail, setDetail] = useState<Contractor | null>(null);
+  const [serviceDetail, setServiceDetail] = useState<Service | null>(null);
   const [tariffEdit, setTariffEdit] = useState<typeof emptyTariff & { id?: string } | null>(null);
   const [payOpen, setPayOpen] = useState(false);
   const [payForm, setPayForm] = useState({ tariff_id: '', amount: 0, months: 1 });
@@ -204,6 +206,14 @@ export function AdminApp({ onBack }: AdminAppProps) {
     await supabase.from('app_texts').update({ title: textEdit.title, content: textEdit.content, updated_at: new Date().toISOString() }).eq('key', textEdit.key);
     setAppTexts((l) => l.map((x) => (x.key === textEdit.key ? { ...x, ...textEdit } : x)));
     setTextEdit(null);
+  };
+
+  const handleServiceRated = async (serviceId: string, value: number) => {
+    const userKey = getUserKey();
+    setServices((list) => list.map((service) => service.id === serviceId
+      ? { ...service, rating_sum: service.rating_sum + value, rating_count: service.rating_count + 1 }
+      : service));
+    await supabase.from('service_ratings').insert({ service_id: serviceId, user_key: userKey, value });
   };
 
   const canManageAccount = (target: Profile): boolean => {
@@ -619,6 +629,21 @@ export function AdminApp({ onBack }: AdminAppProps) {
                   <p className="font-semibold text-slate-700">{new Date(sub.payment_date).toLocaleDateString('ru-RU')} · {sub.paid_amount.toLocaleString('ru-RU')} ₽{sub.paid_until ? ` · до ${new Date(sub.paid_until).toLocaleDateString('ru-RU')}` : ''}</p>
                 </div>
               )}
+              <div className="space-y-2">
+                <p className="text-xs font-semibold text-slate-500">Услуги контрагента</p>
+                {myServices.length > 0 ? myServices.map((service) => (
+                  <button key={service.id} onClick={() => setServiceDetail(service)} className="flex w-full items-center gap-3 rounded-xl bg-slate-50 p-3 text-left hover:bg-emerald-50 transition-colors">
+                    {service.image_url && <img src={service.image_url} alt="" className="h-12 w-12 shrink-0 rounded-lg object-cover" />}
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-semibold text-slate-900">{service.short_name}</span>
+                      <span className="mt-0.5 block text-xs text-slate-400">{service.categories?.name ?? 'Без категории'} · {ratingValue(service).toFixed(1)}</span>
+                    </span>
+                    <ChevronRight size={16} className="shrink-0 text-slate-300" />
+                  </button>
+                )) : (
+                  <p className="rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-400">Услуги не зарегистрированы</p>
+                )}
+              </div>
               <div className="flex gap-2">
                 <button onClick={() => { setPayForm({ tariff_id: tariff?.id ?? tariffs[0]?.id ?? '', amount: tariff?.price_per_month ?? 0, months: 1 }); setPayOpen(true); }}
                   className="flex-1 rounded-xl bg-emerald-600 py-3 text-sm font-semibold text-white hover:bg-emerald-700 transition-colors">
@@ -629,6 +654,12 @@ export function AdminApp({ onBack }: AdminAppProps) {
                   {detail.is_blocked ? t('unblock', lang) : t('block', lang)}
                 </button>
               </div>
+              <ServiceDetailModal
+                service={serviceDetail}
+                contractor={detail}
+                onClose={() => setServiceDetail(null)}
+                onRated={handleServiceRated}
+              />
             </div>
           );
         })()}
