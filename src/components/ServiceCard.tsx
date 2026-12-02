@@ -1,7 +1,7 @@
 import type { Service } from '@/lib/types';
-import { supabase } from '@/lib/supabase';
 import { useLang } from '@/lib/langContext';
 import { t } from '@/lib/i18n';
+import { serviceImageUrl } from '@/lib/imageUrl';
 
 interface ServiceCardProps {
   service: Service;
@@ -12,11 +12,9 @@ interface ServiceCardProps {
 function getImageSrc(service: Service): string | null {
   if (service.photos && service.photos.length > 0) {
     const p = service.photos[0];
-    if (p.startsWith('http')) return p;
-    const { data } = supabase.storage.from('service-photos').getPublicUrl(p);
-    return data.publicUrl;
+    return serviceImageUrl(p);
   }
-  if (service.image_url) return service.image_url;
+  if (service.image_url) return serviceImageUrl(service.image_url);
   return null;
 }
 
@@ -27,7 +25,7 @@ export function ServiceCard({ service, distanceKm, onOpen }: ServiceCardProps) {
   return (
     <button
       onClick={onOpen}
-      className="relative w-full rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition-shadow aspect-[4/3] bg-slate-200 group"
+      className="relative w-full rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition-shadow aspect-[2/1] bg-slate-200 group"
     >
       {imgSrc ? (
         <img
