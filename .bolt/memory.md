@@ -15,13 +15,15 @@
 
 - Language selector: compact dropdown in header showing only the current flag; on click reveals flag options for Russia, UK, China. No letter codes (RU/EN/ZH removed).
 - Cabinet navigation: sections switch only via side menu (hamburger). No horizontal tab rows in cabinets.
-- Screens: role selection, контрагент cabinet, admin panel, QR scan modal, service evaluation with error messaging.
+- Horizontal category ribbon: side arrows (left/right) that auto-disable at scroll edges; drag-to-scroll with finger hold on touch devices; swipe still works on mobile; desktop supports mouse scroll and arrow buttons. Touch movement is guarded so dragging does not accidentally select a category.
+- Screens: role selection, контрагент cabinet, admin panel, QR scan modal, service evaluation with error messaging, category browse/listing.
 
 ## Decisions, constraints & rationale
 
 - Language switcher redesigned as flag-only dropdown: user explicitly requested flags instead of letters and dropdown format. Three languages supported.
 - Terminology: «Подрядчик» → «Контрагент» app-wide (legal/commercial framing).
 - Side menu is sole cabinet navigation (no tab bars).
+- Category scroll UX: user reported categories hidden off-screen with no way to scroll; implemented arrows + drag + swipe with edge-disable and click/drag discrimination to prevent accidental selection.
 - Framework: Vite + React (JSX), Tailwind CSS, Lucide React icons, `@/` path alias to `src/`. Global design/tech constraints live in `.bolt/prompt`.
 - Build and type-check must pass after changes.
 
