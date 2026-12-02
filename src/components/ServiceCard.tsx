@@ -1,4 +1,6 @@
+import { Star } from 'lucide-react';
 import type { Service } from '@/lib/types';
+import { ratingValue } from '@/lib/types';
 import { useLang } from '@/lib/langContext';
 import { t } from '@/lib/i18n';
 import { serviceImageUrl } from '@/lib/imageUrl';
@@ -41,11 +43,17 @@ export function ServiceCard({ service, distanceKm, onOpen }: ServiceCardProps) {
       <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
 
       {/* distance badge top-right */}
-      {distanceKm > 0 && (
-        <span className="absolute top-2.5 right-2.5 rounded-full bg-black/40 backdrop-blur-sm px-2 py-1 text-[11px] font-semibold text-white">
-          {distanceKm} км
+      <div className="absolute top-2.5 right-2.5 flex flex-col items-end gap-1">
+        {distanceKm > 0 && (
+          <span className="rounded-full bg-black/40 px-2 py-1 text-[11px] font-semibold text-white backdrop-blur-sm">
+            {distanceKm} км
+          </span>
+        )}
+        <span className="inline-flex items-center gap-1 rounded-full bg-black/40 px-2 py-1 text-[11px] font-semibold text-white backdrop-blur-sm">
+          <Star size={11} className="fill-amber-300 text-amber-300" />
+          {ratingValue(service).toFixed(1)}
         </span>
-      )}
+      </div>
 
       {/* service name top-left */}
       <span className="absolute top-2.5 left-2.5 right-14 text-sm font-bold text-white leading-tight line-clamp-2 drop-shadow">
