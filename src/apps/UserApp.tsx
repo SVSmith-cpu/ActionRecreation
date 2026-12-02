@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Menu, Compass, Star } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight, Menu, Compass, Star } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import type { AppSettings, AppText, Category, Contractor, Service } from '@/lib/types';
 import { getUserKey, ratingValue } from '@/lib/types';
@@ -41,6 +41,9 @@ export function UserApp({ onEnterAdmin, onEnterContractor }: UserAppProps) {
   const [radiusOpen, setRadiusOpen] = useState(false);
   const [categoryMenuOpen, setCategoryMenuOpen] = useState(false);
   const [selected, setSelected] = useState<Service | null>(null);
+  const [categoryScrollState, setCategoryScrollState] = useState({ left: false, right: false });
+  const categoryScrollerRef = useRef<HTMLDivElement>(null);
+  const categoryDragRef = useRef({ active: false, startX: 0, startScroll: 0, moved: false });
   const [privacyOpen, setPrivacyOpen] = useState(false);
   const [privacyText, setPrivacyText] = useState<AppText | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -83,6 +86,52 @@ export function UserApp({ onEnterAdmin, onEnterContractor }: UserAppProps) {
     contractors.forEach((c, i) => { map[c.id] = ((i * 7) % 19) + 1.4; });
     return map;
   }, [contractors]);
+
+  const updateCategoryScroll = () => {
+    const element = categoryScrollerRef.current;
+    if (!element) return;
+    setCategoryScrollState({
+      left: element.scrollLeft > 4,
+      right: element.scrollLeft + element.clientWidth < element.scrollWidth - 4,
+    });
+  };
+
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(updateCategoryScroll);
+    return () => window.cancelAnimationFrame(frame);
+  }, [categories.length]);
+
+  const scrollCategories = (direction: number) => {
+    categoryScrollerRef.current?.scrollBy({ left: direction * 220, behavior: 'smooth' });
+  };
+
+  const startCategoryDrag = (event: React.PointerEvent<HTMLDivElement>) => {
+    const element = categoryScrollerRef.current;
+    if (!element) return;
+    categoryDragRef.current = { active: true, startX: event.clientX, startScroll: element.scrollLeft, moved: false };
+    element.setPointerCapture(event.pointerId);
+  };
+
+  const moveCategoryDrag = (event: React.PointerEvent<HTMLDivElement>) => {
+    const drag = categoryDragRef.current;
+    const element = categoryScrollerRef.current;
+    if (!drag.active || !element) return;
+    const delta = event.clientX - drag.startX;
+    if (Math.abs(delta) > 4) drag.moved = true;
+    element.scrollLeft = drag.startScroll - delta;
+  };
+
+  const endCategoryDrag = () => {
+    categoryDragRef.current.active = false;
+  };
+
+  const selectCategory = (catId: string) => {
+    if (categoryDragRef.current.moved) {
+      categoryDragRef.current.moved = false;
+      return;
+    }
+    void handleCategoryClick(catId);
+  };
 
   const visible = useMemo(
     () =>
@@ -165,10 +214,26 @@ export function UserApp({ onEnterAdmin, onEnterContractor }: UserAppProps) {
       </header>
 
       {/* Categories scroll row */}
-      <div className="px-4 pt-4">
-        <div className="flex gap-2 overflow-x-auto pb-2 -mx-1 px-1 [scrollbar-width:none] scroll-smooth">
+      <div className="relative px-4 pt-4">
+        <button
+          onClick={() => scrollCategories(-1)}
+          disabled={!categoryScrollState.left}
+          className="absolute left-2 top-1/2 z-10 -translate-y-1/2 rounded-full bg-white p-1.5 text-slate-600 shadow-md ring-1 ring-slate-200 transition-all hover:bg-forest-50 disabled:pointer-events-none disabled:opacity-0"
+          aria-label="Прокрутить категории влево"
+        >
+          <ChevronLeft size={17} />
+        </button>
+        <div
+          ref={categoryScrollerRef}
+          onScroll={updateCategoryScroll}
+          onPointerDown={startCategoryDrag}
+          onPointerMove={moveCategoryDrag}
+          onPointerUp={endCategoryDrag}
+          onPointerCancel={endCategoryDrag}
+          className="flex cursor-grab gap-2 overflow-x-auto px-7 pb-2 [scrollbar-width:none] active:cursor-grabbing select-none"
+        >
           <button
-            onClick={() => handleCategoryClick('all')}
+            onClick={() => selectCategory('all')}
             className={`shrink-0 inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition-all ${
               activeCat === 'all' ? 'bg-forest-700 text-white shadow' : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-forest-50'
             }`}
@@ -178,7 +243,7 @@ export function UserApp({ onEnterAdmin, onEnterContractor }: UserAppProps) {
           {categories.map((c) => (
             <button
               key={c.id}
-              onClick={() => handleCategoryClick(c.id)}
+              onClick={() => selectCategory(c.id)}
               className={`shrink-0 inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition-all ${
                 activeCat === c.id ? 'bg-forest-700 text-white shadow' : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-forest-50'
               }`}
@@ -188,6 +253,14 @@ export function UserApp({ onEnterAdmin, onEnterContractor }: UserAppProps) {
             </button>
           ))}
         </div>
+        <button
+          onClick={() => scrollCategories(1)}
+          disabled={!categoryScrollState.right}
+          className="absolute right-2 top-1/2 z-10 -translate-y-1/2 rounded-full bg-white p-1.5 text-slate-600 shadow-md ring-1 ring-slate-200 transition-all hover:bg-forest-50 disabled:pointer-events-none disabled:opacity-0"
+          aria-label="Прокрутить категории вправо"
+        >
+          <ChevronRight size={17} />
+        </button>
       </div>
 
       <main className="px-4 pt-2">
