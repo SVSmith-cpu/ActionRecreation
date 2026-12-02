@@ -65,7 +65,11 @@ export function UserApp({ onEnterAdmin, onEnterContractor }: UserAppProps) {
         setLoading(false);
         return;
       }
-      if (s.data) { setSettings(s.data as AppSettings); setRadius((s.data as AppSettings).default_radius_km); }
+      if (s.data) {
+        const nextSettings = s.data as AppSettings;
+        setSettings(nextSettings);
+        setRadius(Math.max(...nextSettings.radius_options, nextSettings.default_radius_km));
+      }
       setCategories(cats.data ?? []);
       setContractors(cons.data ?? []);
       setServices((svcs.data ?? []) as unknown as Service[]);
@@ -79,18 +83,6 @@ export function UserApp({ onEnterAdmin, onEnterContractor }: UserAppProps) {
     contractors.forEach((c, i) => { map[c.id] = ((i * 7) % 19) + 1.4; });
     return map;
   }, [contractors]);
-
-  // Categories that have at least one visible published service
-  const usedCatIds = useMemo(() => {
-    const ids = new Set<string>();
-    services.forEach((s) => { if (s.category_id) ids.add(s.category_id); });
-    return ids;
-  }, [services]);
-
-  const visibleCategories = useMemo(
-    () => categories.filter((c) => usedCatIds.has(c.id)),
-    [categories, usedCatIds]
-  );
 
   const visible = useMemo(
     () =>
@@ -183,7 +175,7 @@ export function UserApp({ onEnterAdmin, onEnterContractor }: UserAppProps) {
           >
             <Compass size={14} /> {t('allCategories', lang)}
           </button>
-          {visibleCategories.map((c) => (
+          {categories.map((c) => (
             <button
               key={c.id}
               onClick={() => handleCategoryClick(c.id)}

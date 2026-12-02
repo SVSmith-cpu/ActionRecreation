@@ -257,7 +257,14 @@ export function ContractorApp({ onEnterAdmin, onBack }: ContractorAppProps) {
             {myServices.map((s) => {
               const r = ratingValue(s);
               return (
-                <div key={s.id} className="rounded-2xl bg-white shadow-sm ring-1 ring-slate-900/5 overflow-hidden">
+                <div
+                  key={s.id}
+                  onClick={() => openEdit(s)}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') openEdit(s); }}
+                  className="cursor-pointer rounded-2xl bg-white shadow-sm ring-1 ring-slate-900/5 overflow-hidden transition-shadow hover:shadow-md"
+                >
                   <div className="flex gap-3 p-3">
                     {s.image_url && <img src={s.image_url} alt="" className="h-16 w-16 rounded-xl object-cover" />}
                     <div className="flex-1 min-w-0">
@@ -268,7 +275,7 @@ export function ContractorApp({ onEnterAdmin, onBack }: ContractorAppProps) {
                         <span className="text-[11px] text-slate-500">{r.toFixed(1)} · {s.rating_count} оц.</span>
                       </div>
                     </div>
-                    <button onClick={() => openEdit(s)} className="self-start rounded-lg p-2 text-slate-400 hover:bg-amber-50 hover:text-amber-600 transition-colors">
+                    <button onClick={(event) => { event.stopPropagation(); openEdit(s); }} className="self-start rounded-lg p-2 text-slate-400 hover:bg-amber-50 hover:text-amber-600 transition-colors">
                       <Pencil size={15} />
                     </button>
                   </div>

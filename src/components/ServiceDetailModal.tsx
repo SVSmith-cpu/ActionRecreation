@@ -23,13 +23,18 @@ export function ServiceDetailModal({ service, contractor, onClose, onRated }: Se
   const [rateOpen, setRateOpen] = useState(false);
   const [chosen, setChosen] = useState<number | null>(null);
 
-  if (!service || !contractor) return null;
+  if (!service) return null;
   const rating = ratingValue(service);
   const finalPrice = service.price * (1 - service.discount_percent / 100);
+  const contractorId = contractor?.id ?? service.contractor_id ?? service.id;
+  const serviceAddress = contractor?.service_address || service.address_text || '—';
+  const companyName = contractor?.company_name || '—';
+  const phone = service.contact_phone || contractor?.phone || '—';
+  const email = contractor?.email || '—';
 
   const handleScan = (payload: string) => {
     setScanOpen(false);
-    const expected = `outdoor:${contractor.id}`;
+    const expected = `outdoor:${contractorId}`;
     if (payload === expected) {
       setScanError(null);
       setRateOpen(true);
@@ -48,8 +53,8 @@ export function ServiceDetailModal({ service, contractor, onClose, onRated }: Se
     <>
       <Modal open={!!service} onClose={onClose}>
         <div className="relative h-52">
-          {service.image_url && (
-            <img src={serviceImageUrl(service.image_url) ?? undefined} alt={service.full_name} className="h-full w-full object-cover" loading="eager" decoding="async" referrerPolicy="no-referrer" />
+          {(service.photos?.[0] || service.image_url) && (
+            <img src={serviceImageUrl(service.photos?.[0] || service.image_url) ?? undefined} alt={service.full_name} className="h-full w-full object-cover" loading="eager" decoding="async" referrerPolicy="no-referrer" />
           )}
           <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
           {service.discount_percent > 0 && (
@@ -86,7 +91,7 @@ export function ServiceDetailModal({ service, contractor, onClose, onRated }: Se
           <dl className="grid grid-cols-1 gap-2 rounded-xl bg-slate-50 p-3 text-sm">
             <div className="flex gap-2">
               <dt className="w-24 shrink-0 text-slate-400">{t('detailAddress', lang)}</dt>
-              <dd className="text-slate-700">{contractor.service_address}</dd>
+              <dd className="text-slate-700">{serviceAddress}</dd>
             </div>
             <div className="flex gap-2">
               <dt className="w-24 shrink-0 text-slate-400">{t('detailTime', lang)}</dt>
@@ -94,21 +99,21 @@ export function ServiceDetailModal({ service, contractor, onClose, onRated }: Se
             </div>
             <div className="flex gap-2">
               <dt className="w-24 shrink-0 text-slate-400">{t('detailCompany', lang)}</dt>
-              <dd className="text-slate-700">{contractor.company_name}</dd>
+              <dd className="text-slate-700">{companyName}</dd>
             </div>
             <div className="flex gap-2">
               <dt className="w-24 shrink-0 text-slate-400">{t('detailPhone', lang)}</dt>
-              <dd className="text-slate-700">{service.contact_phone || contractor.phone}</dd>
+              <dd className="text-slate-700">{phone}</dd>
             </div>
             <div className="flex gap-2">
               <dt className="w-24 shrink-0 text-slate-400">E-mail:</dt>
-              <dd className="text-slate-700 break-all">{contractor.email}</dd>
+              <dd className="text-slate-700 break-all">{email}</dd>
             </div>
           </dl>
 
           <div className="flex gap-2">
             <a
-              href={`tel:${(service.contact_phone || contractor.phone).replace(/[^+\d]/g, '')}`}
+              href={`tel:${phone.replace(/[^+\d]/g, '')}`}
               onClick={async () => {
                 await import('@/lib/supabase').then(({ supabase }) =>
                   supabase.from('services').update({ call_count: service.call_count + 1 }).eq('id', service.id)
@@ -138,7 +143,7 @@ export function ServiceDetailModal({ service, contractor, onClose, onRated }: Se
 
       <QrScannerModal
         open={scanOpen}
-        expectedCode={`outdoor:${contractor.id}`}
+        expectedCode={`outdoor:${contractorId}`}
         onResult={handleScan}
         onClose={() => setScanOpen(false)}
       />
