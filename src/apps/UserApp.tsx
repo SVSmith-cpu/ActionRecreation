@@ -124,7 +124,10 @@ export function UserApp({ onEnterAdmin, onEnterContractor }: UserAppProps) {
   };
 
   const handleMenuAction = (action: MenuAction) => {
-    if (action === 'radius') setRadiusOpen(true);
+    if (action === 'home') {
+      setActiveCat('all');
+      setMenuOpen(false);
+    } else if (action === 'radius') setRadiusOpen(true);
     else if (action === 'category') setCategoryMenuOpen(true);
     else if (action === 'auth') setAuthOpen(true);
     else if (action === 'addService') setAddServiceOpen(true);

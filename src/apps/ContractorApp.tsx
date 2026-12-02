@@ -162,7 +162,8 @@ export function ContractorApp({ onEnterAdmin, onBack }: ContractorAppProps) {
   };
 
   const handleMenuAction = (action: MenuAction) => {
-    if (action === 'logout') signOut();
+    if (action === 'home') onBack();
+    else if (action === 'logout') signOut();
     else if (action === 'main' || action === 'contractors' || action === 'review' || action === 'categories' || action === 'tariffs' || action === 'users') onEnterAdmin();
     else if (action === 'profile') setTab('profile');
     else if (action === 'services') setTab('services');

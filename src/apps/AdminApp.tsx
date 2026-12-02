@@ -204,7 +204,8 @@ export function AdminApp({ onBack }: AdminAppProps) {
   };
 
   const handleMenuAction = (action: MenuAction) => {
-    if (action === 'logout') signOut();
+    if (action === 'home') onBack();
+    else if (action === 'logout') signOut();
     else if (['main', 'contractors', 'review', 'categories', 'tariffs', 'users', 'services'].includes(action)) {
       const map: Record<string, TabId> = { main: 'main', contractors: 'contractors', review: 'review', categories: 'categories', tariffs: 'tariffs', users: 'users', services: 'allservices' };
       setTab(map[action] ?? 'main');

@@ -29,6 +29,7 @@ const T = {
   appTitle: { ru: 'Активный Отдых', en: 'Active Rest', zh: '积极休息' },
   appSubtitle: { ru: 'услуги рядом с вами', en: 'services near you', zh: '附近的服务' },
   menu: { ru: 'Меню', en: 'Menu', zh: '菜单' },
+  menuHome: { ru: 'Главная', en: 'Home', zh: '首页' },
   menuSearchRadius: { ru: 'Радиус поиска', en: 'Search radius', zh: '搜索半径' },
   menuCategory: { ru: 'Категория', en: 'Category', zh: '类别' },
   menuAuth: { ru: 'Авторизация', en: 'Sign in', zh: '登录' },

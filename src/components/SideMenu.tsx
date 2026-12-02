@@ -1,10 +1,10 @@
-import { X, MapPin, Grid3X3, LogIn, PlusCircle, User, Briefcase, CreditCard, Settings, Users, Clock, FolderTree, Tags, LogOut, ChevronRight } from 'lucide-react';
+import { X, Home, MapPin, Grid3X3, LogIn, PlusCircle, User, Briefcase, CreditCard, Settings, Users, Clock, FolderTree, Tags, LogOut, ChevronRight } from 'lucide-react';
 import { useLang } from '@/lib/langContext';
 import { t } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
 
 export type MenuAction =
-  | 'radius' | 'category' | 'auth' | 'addService' | 'profile'
+  | 'home' | 'radius' | 'category' | 'auth' | 'addService' | 'profile'
   | 'services' | 'tariff' | 'main' | 'contractors' | 'review'
   | 'categories' | 'tariffs' | 'users' | 'logout';
 
@@ -63,6 +63,7 @@ export function SideMenu({ open, onClose, onAction }: SideMenuProps) {
         </div>
 
         <nav className="flex-1 overflow-y-auto py-3 px-2 space-y-0.5">
+          {item('home', t('menuHome', lang), Home)}
           {item('radius', t('menuSearchRadius', lang), MapPin)}
           {item('category', t('menuCategory', lang), Grid3X3)}
           {item('auth', t('menuAuth', lang), LogIn, !isAnyAuth)}
