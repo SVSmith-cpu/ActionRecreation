@@ -44,6 +44,7 @@ export function AdminApp({ onBack }: AdminAppProps) {
 
   const [tab, setTab] = useState<TabId>('main');
   const [settings, setSettings] = useState<AppSettings | null>(null);
+  const [paymentPhoneDraft, setPaymentPhoneDraft] = useState('');
   const [newRadius, setNewRadius] = useState('');
   const [contractors, setContractors] = useState<Contractor[]>([]);
   const [services, setServices] = useState<Service[]>([]);
@@ -85,7 +86,10 @@ export function AdminApp({ onBack }: AdminAppProps) {
       supabase.from('app_texts').select('*'),
     ]);
     setCategories(cats.data ?? []);
-    if (s.data) setSettings(s.data as AppSettings);
+    if (s.data) {
+      setSettings(s.data as AppSettings);
+      setPaymentPhoneDraft(s.data.payment_phone ?? '');
+    }
     setContractors(cons.data ?? []);
     setServices((svcs.data ?? []) as unknown as Service[]);
     setTariffs(tfs.data ?? []);
@@ -125,10 +129,14 @@ export function AdminApp({ onBack }: AdminAppProps) {
     supabase.from('app_settings').update({ radius_options: next }).eq('id', 1);
   };
 
-  const savePayPhone = (v: string) => {
+  const savePayPhone = async (v: string) => {
     if (!settings) return;
-    setSettings({ ...settings, payment_phone: v });
-    supabase.from('app_settings').update({ payment_phone: v }).eq('id', 1);
+    const { error } = await supabase.from('app_settings').update({ payment_phone: v }).eq('id', 1);
+    if (error) {
+      setPaymentPhoneDraft(settings.payment_phone);
+      return;
+    }
+    setSettings((current) => current ? { ...current, payment_phone: v } : current);
   };
 
   const saveCategory = async () => {
@@ -396,8 +404,9 @@ export function AdminApp({ onBack }: AdminAppProps) {
                 <label className="mt-3 flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2.5 focus-within:border-emerald-500">
                   <Phone size={15} className="text-slate-400" />
                   <input
-                    value={settings.payment_phone}
-                    onChange={(e) => savePayPhone(e.target.value)}
+                    value={paymentPhoneDraft}
+                    onChange={(e) => setPaymentPhoneDraft(e.target.value)}
+                    onBlur={() => { void savePayPhone(paymentPhoneDraft); }}
                     placeholder="+7 999 123-45-67"
                     className="flex-1 text-sm outline-none bg-transparent"
                   />
