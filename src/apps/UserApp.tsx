@@ -87,6 +87,15 @@ export function UserApp({ onEnterAdmin, onEnterContractor }: UserAppProps) {
     return map;
   }, [contractors]);
 
+  const visibleCategories = useMemo(() => {
+    const serviceCategoryIds = new Set(
+      services
+        .filter((service) => !service.is_blocked && !service.contractors?.is_blocked && service.category_id)
+        .map((service) => service.category_id as string)
+    );
+    return categories.filter((category) => serviceCategoryIds.has(category.id));
+  }, [categories, services]);
+
   const updateCategoryScroll = () => {
     const element = categoryScrollerRef.current;
     if (!element) return;
@@ -240,7 +249,7 @@ export function UserApp({ onEnterAdmin, onEnterContractor }: UserAppProps) {
           >
             <Compass size={14} /> {t('allCategories', lang)}
           </button>
-          {categories.map((c) => (
+          {visibleCategories.map((c) => (
             <button
               key={c.id}
               onClick={() => selectCategory(c.id)}
@@ -325,7 +334,7 @@ export function UserApp({ onEnterAdmin, onEnterContractor }: UserAppProps) {
           >
             {t('allCategories', lang)}
           </button>
-          {categories.map((c) => (
+          {visibleCategories.map((c) => (
             <button
               key={c.id}
               onClick={() => { handleCategoryClick(c.id); setCategoryMenuOpen(false); }}
