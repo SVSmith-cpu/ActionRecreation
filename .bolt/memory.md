@@ -26,13 +26,13 @@
 - Category scroll UX: arrows + drag + swipe with edge-disable and click/drag discrimination.
 - Contractor service rows reuse the existing service detail component (rating, price, contacts).
 - Backend stack: Supabase (PostgreSQL, Supabase Auth, RLS, Edge Functions, SQL functions for roles/tariffs, Storage for images/QR codes). PostgreSQL-specific features in use: arrays (photos, discount days).
-- Deployment discussion: user asked about moving to a dedicated Linux server with MySQL. Recommendation given: (1) simplest path — static build on Linux (Nginx, domain, HTTPS) keeping Supabase backend; (2) full MySQL migration requires replacing schema, Auth (own auth), RLS (server-side checks), Edge Functions (Node.js/PHP API), Storage (local/MinIO/S3), and rewriting PG arrays as JSON or separate tables; user password hashes cannot be migrated directly — password reset likely needed. Recommended phased order: host site first, then build MySQL API, migrate data, rewrite auth/permissions, test, switch.
+- Deployment discussion — options explained to user: (1) bare PostgreSQL on Linux is insufficient alone, since the app depends on Supabase services (Auth, REST API, RLS, Storage, Edge Functions, Realtime); (2) self-hosted Supabase via Docker on Linux preserves current architecture (client, schema, RLS, role functions) but requires self-administration (data migration, keys, HTTPS, mail, backups, updates, security); (3) managed Supabase + static build on Linux (Nginx, domain, HTTPS) is the simplest path. MySQL migration ruled out as harder and unnecessary since Supabase already runs on PostgreSQL. Official self-hosting guide shared (supabase.com/docs/guides/self-hosting/docker).
 - Framework: Vite + React (JSX), Tailwind CSS, Lucide React icons, `@/` path alias to `src/`. Global design/tech constraints live in `.bolt/prompt`.
 - Build and type-check must pass after changes.
 
 ## Open questions & assumptions
 
-- Deployment decision pending: user has not yet chosen between «Linux + Supabase» and full «Linux + MySQL» migration.
+- Deployment decision pending: user weighing managed Supabase, self-hosted Supabase on Linux, or bare PostgreSQL; leaning toward keeping PostgreSQL-based stack (MySQL rejected).
 - Full role/permission matrix not yet confirmed.
 - Whether other terms (e.g. «Заказчик», «Услуга») need standardisation.
 - Exact scope of admin panel sections beyond «Контрагенты» unknown.
