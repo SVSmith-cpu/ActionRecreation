@@ -14,6 +14,7 @@ import { categoryIcon, CATEGORY_ICONS } from '@/components/categoryIcons';
 import { useLang } from '@/lib/langContext';
 import { useSession } from '@/lib/session';
 import { t } from '@/lib/i18n';
+import { tariffBaseTotal, tariffDiscountAmount, tariffDiscountPercent, tariffTotal } from '@/lib/tariff';
 import { Stars } from '@/components/Stars';
 import { ServiceDetailModal } from '@/components/ServiceDetailModal';
 
@@ -838,6 +839,73 @@ export function AdminApp({ onBack }: AdminAppProps) {
                   );
                 })}
               </div>
+            </div>
+            <div className="rounded-xl border border-rose-200 bg-rose-50/50 p-3 space-y-2">
+              <p className="text-xs font-semibold text-rose-600">Скидка</p>
+              <label className="block rounded-xl bg-white px-3 py-2 border border-rose-100">
+                <span className="text-xs text-slate-400">Размер, %</span>
+                <input type="number" min={0} max={100} value={tariffEdit.discount_percent} onChange={(e) => setTariffEdit((t) => t && { ...t, discount_percent: Math.min(100, Math.max(0, Number(e.target.value) || 0)) })} className="w-full text-sm font-medium outline-none" />
+              </label>
+              <div className="flex gap-2">
+                <label className="flex-1 rounded-xl bg-white px-3 py-2 border border-rose-100">
+                  <span className="text-xs text-slate-400">Действует с</span>
+                  <input type="date" value={tariffEdit.discount_from} onChange={(e) => setTariffEdit((t) => t && { ...t, discount_from: e.target.value })} className="w-full text-sm font-medium outline-none" />
+                </label>
+                <label className="flex-1 rounded-xl bg-white px-3 py-2 border border-rose-100">
+                  <span className="text-xs text-slate-400">по</span>
+                  <input type="date" value={tariffEdit.discount_to} onChange={(e) => setTariffEdit((t) => t && { ...t, discount_to: e.target.value })} className="w-full text-sm font-medium outline-none" />
+                </label>
+              </div>
+              {(() => {
+                const preview: Tariff = {
+                  id: tariffEdit.id ?? '', name: tariffEdit.name, description: tariffEdit.description,
+                  price_per_month: Number(tariffEdit.price_per_month) || 0,
+                  yearly_prepay: tariffEdit.yearly_prepay, unlimited: tariffEdit.unlimited,
+                  max_services: Number(tariffEdit.max_services) || 1,
+                  valid_from: tariffEdit.valid_from || null, valid_to: tariffEdit.valid_to || null,
+                  status: tariffEdit.status,
+                  discount_percent: Number(tariffEdit.discount_percent) || 0,
+                  discount_from: tariffEdit.discount_from || null, discount_to: tariffEdit.discount_to || null,
+                };
+                const disc = tariffDiscountPercent(preview);
+                const perMonth = tariffTotal(preview, 1);
+                return (
+                  <div className="rounded-xl bg-white border border-rose-100 p-3 space-y-1.5 text-sm">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Расчёт на лету</p>
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">Месяц</span>
+                      <span className="font-bold text-slate-900">{perMonth.toLocaleString('ru-RU')} ₽{disc > 0 ? ` (−${disc}%)` : ''}</span>
+                    </div>
+                    {tariffEdit.yearly_prepay ? (
+                      <>
+                        <div className="flex justify-between">
+                          <span className="text-slate-500">Год без скидки</span>
+                          <span className="font-medium text-slate-600 line-through">{tariffBaseTotal(preview, 12).toLocaleString('ru-RU')} ₽</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-slate-500">Год со скидкой</span>
+                          <span className="font-bold text-emerald-600">{tariffTotal(preview, 12).toLocaleString('ru-RU')} ₽</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-slate-500">Выгода</span>
+                          <span className="font-medium text-rose-600">−{tariffDiscountAmount(preview, 12).toLocaleString('ru-RU')} ₽</span>
+                        </div>
+                      </>
+                    ) : (
+                      <div className="flex justify-between">
+                        <span className="text-slate-500">Год (12 мес.)</span>
+                        <span className="font-bold text-slate-900">{tariffTotal(preview, 12).toLocaleString('ru-RU')} ₽</span>
+                      </div>
+                    )}
+                    {disc === 0 && tariffEdit.discount_percent > 0 && (
+                      <p className="text-[11px] text-amber-700">Скидка {tariffEdit.discount_percent}% сейчас не действует — вне указанного окна дат.</p>
+                    )}
+                    {disc === 0 && tariffEdit.discount_percent === 0 && (
+                      <p className="text-[11px] text-slate-400">Скидка не задана — используется базовая цена.</p>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
             <button onClick={saveTariff} className="w-full rounded-xl bg-emerald-600 py-3 text-sm font-semibold text-white hover:bg-emerald-700 transition-colors">Сохранить тариф</button>
           </div>

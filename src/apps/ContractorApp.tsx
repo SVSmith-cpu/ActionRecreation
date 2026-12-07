@@ -14,6 +14,7 @@ import { SideMenu, type MenuAction } from '@/components/SideMenu';
 import { useLang } from '@/lib/langContext';
 import { useSession } from '@/lib/session';
 import { t } from '@/lib/i18n';
+import { tariffBaseTotal, tariffDiscountPercent, tariffMonths, tariffTotal } from '@/lib/tariff';
 
 interface ContractorAppProps {
   onEnterAdmin: () => void;
@@ -47,6 +48,7 @@ export function ContractorApp({ onEnterAdmin, onBack }: ContractorAppProps) {
   const [imageMode, setImageMode] = useState<'url' | 'file'>('url');
   const [tariffDetail, setTariffDetail] = useState<Tariff | null>(null);
   const [sbpOpen, setSbpOpen] = useState<Tariff | null>(null);
+  const [buyMonths, setBuyMonths] = useState(1);
   const [profile2, setProfile2] = useState({ company_name: '', company_address: '', service_address: '', inn: '', phone: '', email: '' });
   const [savedFlash, setSavedFlash] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -468,29 +470,82 @@ export function ContractorApp({ onEnterAdmin, onBack }: ContractorAppProps) {
 
       {/* Tariff detail */}
       <Modal open={!!tariffDetail} onClose={() => setTariffDetail(null)}>
-        {tariffDetail && (
-          <div className="p-5 space-y-3">
-            <h3 className="text-lg font-bold text-slate-900">Тариф «{tariffDetail.name}»</h3>
-            <p className="text-sm text-slate-600">{tariffDetail.description}</p>
-            <dl className="grid grid-cols-2 gap-2 text-sm">
-              {[['Цена', tariffDetail.price_per_month === 0 ? '0 ₽' : `${tariffDetail.price_per_month.toLocaleString('ru-RU')} ₽/мес`], ['Услуг', tariffDetail.max_services], ['Срок', tariffDetail.unlimited ? 'бессрочный' : tariffDetail.yearly_prepay ? 'год' : 'помесячно'], ['Скидка', tariffDetail.discount_percent > 0 ? `−${tariffDetail.discount_percent}%` : '—']].map(([k, v]) => (
-                <div key={k} className="rounded-xl bg-slate-50 p-3"><dt className="text-xs text-slate-400">{k}</dt><dd className="font-bold text-slate-900">{String(v)}</dd></div>
-              ))}
-            </dl>
-            <button onClick={() => { setSbpOpen(tariffDetail); setTariffDetail(null); }} className="w-full rounded-xl bg-amber-500 py-3 text-sm font-bold text-white shadow hover:bg-amber-600 transition-colors">
-              {t('purchase', lang)}
-            </button>
-          </div>
-        )}
+        {tariffDetail && (() => {
+          const tf = tariffDetail;
+          const months = tariffMonths(tf, buyMonths);
+          const disc = tariffDiscountPercent(tf);
+          const total = tariffTotal(tf, buyMonths);
+          const period = tf.yearly_prepay ? 'год' : `${months} мес.`;
+          return (
+            <div className="p-5 space-y-3">
+              <h3 className="text-lg font-bold text-slate-900">Тариф «{tf.name}»</h3>
+              <p className="text-sm text-slate-600">{tf.description}</p>
+              <dl className="grid grid-cols-2 gap-2 text-sm">
+                {[['Цена', tf.price_per_month === 0 ? '0 ₽' : `${tf.price_per_month.toLocaleString('ru-RU')} ₽/мес`], ['Услуг', tf.max_services], ['Срок', tf.unlimited ? 'бессрочный' : tf.yearly_prepay ? 'год' : 'помесячно'], ['Скидка', disc > 0 ? `−${disc}%` : '—']].map(([k, v]) => (
+                  <div key={k} className="rounded-xl bg-slate-50 p-3"><dt className="text-xs text-slate-400">{k}</dt><dd className="font-bold text-slate-900">{String(v)}</dd></div>
+                ))}
+              </dl>
+              {!tf.unlimited && tf.price_per_month > 0 && (
+                <>
+                  {tf.yearly_prepay ? (
+                    <div className="rounded-xl bg-amber-50 border border-amber-200 p-3">
+                      <p className="text-xs text-slate-500">Итого за год</p>
+                      <p className="text-xl font-bold text-slate-900">
+                        {total.toLocaleString('ru-RU')} ₽
+                        {disc > 0 && <span className="ml-2 text-sm font-semibold text-rose-600">−{disc}%</span>}
+                      </p>
+                      {disc > 0 && <p className="text-[11px] text-slate-400 line-through">{tariffBaseTotal(tf, months).toLocaleString('ru-RU')} ₽</p>}
+                    </div>
+                  ) : (
+                    <label className="block rounded-xl border border-slate-200 px-3 py-2.5">
+                      <span className="text-xs text-slate-400">Месяцев к оплате</span>
+                      <input type="number" min={1} value={buyMonths} onChange={(e) => setBuyMonths(Math.max(1, Number(e.target.value) || 1))} className="w-full text-sm font-medium outline-none" />
+                    </label>
+                  )}
+                  <div className="rounded-xl bg-slate-50 p-3 flex items-center justify-between text-sm">
+                    <span className="text-slate-500">К оплате ({period})</span>
+                    <span className="font-bold text-slate-900">{total.toLocaleString('ru-RU')} ₽</span>
+                  </div>
+                </>
+              )}
+              <button
+                onClick={() => { setBuyMonths(1); setSbpOpen(tf); setTariffDetail(null); }}
+                className="w-full rounded-xl bg-amber-500 py-3 text-sm font-bold text-white shadow hover:bg-amber-600 transition-colors"
+              >
+                {t('purchase', lang)}{tf.price_per_month > 0 && !tf.unlimited ? ` · ${total.toLocaleString('ru-RU')} ₽` : ''}
+              </button>
+            </div>
+          );
+        })()}
       </Modal>
 
       {/* SBP payment modal */}
       <Modal open={!!sbpOpen} onClose={() => setSbpOpen(null)}>
-        {sbpOpen && (
-          <div className="p-5 space-y-3">
-            <h3 className="text-lg font-bold text-slate-900">{sbpOpen.price_per_month === 0 ? 'Бесплатный тариф' : `Оплата: ${sbpOpen.name}`}</h3>
-            {sbpOpen.price_per_month > 0 ? (
+        {sbpOpen && (() => {
+          const tf = sbpOpen;
+          const months = tariffMonths(tf, buyMonths);
+          const total = tariffTotal(tf, buyMonths);
+          const disc = tariffDiscountPercent(tf);
+          return (
+            <div className="p-5 space-y-3">
+              <h3 className="text-lg font-bold text-slate-900">{tf.price_per_month === 0 ? 'Бесплатный тариф' : `Оплата: ${tf.name}`}</h3>
+              {tf.price_per_month > 0 ? (
               <>
+                {!tf.yearly_prepay && (
+                  <label className="block rounded-xl border border-slate-200 px-3 py-2.5">
+                    <span className="text-xs text-slate-400">Месяцев к оплате</span>
+                    <input type="number" min={1} value={buyMonths} onChange={(e) => setBuyMonths(Math.max(1, Number(e.target.value) || 1))} className="w-full text-sm font-medium outline-none" />
+                  </label>
+                )}
+                {disc > 0 && (
+                  <p className="rounded-xl bg-rose-50 border border-rose-100 px-3 py-2 text-xs font-semibold text-rose-600">
+                    Скидка −{disc}% учтена в сумме
+                  </p>
+                )}
+                <div className="rounded-xl bg-slate-50 p-3 flex items-center justify-between text-sm">
+                  <span className="text-slate-500">{tf.yearly_prepay ? 'Итого за год' : `Итого за ${months} мес.`}</span>
+                  <span className="text-lg font-bold text-slate-900">{total.toLocaleString('ru-RU')} ₽</span>
+                </div>
                 <p className="text-sm text-slate-600">{t('sbpNote', lang)}</p>
                 {settings?.payment_phone && (
                   <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 flex items-center gap-2">
@@ -498,13 +553,14 @@ export function ContractorApp({ onEnterAdmin, onBack }: ContractorAppProps) {
                     <span className="text-lg font-bold text-amber-700">{settings.payment_phone}</span>
                   </div>
                 )}
-                <p className="text-xs text-slate-400">Сумма: <b>{sbpOpen.price_per_month.toLocaleString('ru-RU')} ₽/мес</b>. После оплаты обратитесь к администратору для активации тарифа.</p>
+                <p className="text-xs text-slate-400">Сумма: <b>{total.toLocaleString('ru-RU')} ₽</b> ({tf.price_per_month.toLocaleString('ru-RU')} ₽/мес × {months}{disc > 0 ? ` − скидка ${disc}%` : ''}). После оплаты обратитесь к администратору для активации тарифа.</p>
               </>
-            ) : (
-              <p className="text-sm text-slate-600">Бесплатный тариф активируется автоматически.</p>
-            )}
-          </div>
-        )}
+              ) : (
+                <p className="text-sm text-slate-600">Бесплатный тариф активируется автоматически.</p>
+              )}
+            </div>
+          );
+        })()}
       </Modal>
 
       <InstructionModal open={instrOpen} onClose={() => setInstrOpen(false)} title={instr.title} content={instr.content} />
