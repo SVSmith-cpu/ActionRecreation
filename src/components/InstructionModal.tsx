@@ -29,14 +29,4 @@ export function InstructionModal({ open, onClose, title, content }: InstructionM
   );
 }
 
-export function InfoButton({ onPress }: { onPress: () => void }) {
-  return (
-    <button
-      onClick={onPress}
-      className="shrink-0 flex items-center justify-center w-7 h-7 rounded-full bg-forest-100 text-forest-700 text-xs font-bold hover:bg-forest-200 transition-colors"
-      aria-label="Инструкция"
-    >
-      i
-    </button>
-  );
-}
+

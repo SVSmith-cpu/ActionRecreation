@@ -1,5 +1,5 @@
 import {
-  Bike, Waves, Mountain, Fish, Tent, MapPin, Star, Compass,
+  Bike, Waves, Mountain, Fish, Tent, MapPin, Compass,
   Backpack, Home, Scissors, UtensilsCrossed, Route, Plane, Camera,
   Car, HeartPulse, Sparkles, Landmark, PartyPopper, ShoppingBag,
 } from 'lucide-react';
@@ -33,7 +33,5 @@ export const categoryIcon = (name: string, className = 'h-4 w-4') => {
   if (Icon) return <Icon className={className} />;
   return <Compass className={className} />;
 };
-
-export const RATING_STAR = Star;
 
 export type { Category };
