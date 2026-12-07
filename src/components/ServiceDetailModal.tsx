@@ -143,7 +143,6 @@ export function ServiceDetailModal({ service, contractor, onClose, onRated }: Se
 
       <QrScannerModal
         open={scanOpen}
-        expectedCode={`outdoor:${contractorId}`}
         onResult={handleScan}
         onClose={() => setScanOpen(false)}
       />

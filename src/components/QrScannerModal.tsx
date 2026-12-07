@@ -1,35 +1,86 @@
-import { useEffect, useState } from 'react';
-import { ScanLine, Keyboard } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ScanLine, Keyboard, Camera, CameraOff } from 'lucide-react';
+import jsQR from 'jsqr';
 import { Modal } from '@/components/Modal';
 
 interface QrScannerModalProps {
   open: boolean;
-  expectedCode: string;
   onResult: (payload: string) => void;
   onClose: () => void;
 }
 
-export function QrScannerModal({ open, expectedCode, onResult, onClose }: QrScannerModalProps) {
+export function QrScannerModal({ open, onResult, onClose }: QrScannerModalProps) {
   const [manual, setManual] = useState('');
-  const [simulating, setSimulating] = useState(false);
+  const [cameraError, setCameraError] = useState<string | null>(null);
+  const [cameraOn, setCameraOn] = useState(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const rafRef = useRef<number>(0);
 
   useEffect(() => {
     if (!open) {
       setManual('');
-      setSimulating(false);
+      setCameraError(null);
+      stopCamera();
     }
   }, [open]);
 
-  const simulateScan = () => {
-    setSimulating(true);
-    setTimeout(() => {
-      setSimulating(false);
-      onResult(expectedCode);
-    }, 900);
+  const stopCamera = () => {
+    window.cancelAnimationFrame(rafRef.current);
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+    streamRef.current = null;
+    setCameraOn(false);
+  };
+
+  const startCamera = async () => {
+    setCameraError(null);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment' },
+      });
+      streamRef.current = stream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play();
+      }
+      setCameraOn(true);
+      scanFrames();
+    } catch {
+      setCameraError('Не удалось включить камеру. Разрешите доступ или введите код вручную.');
+    }
+  };
+
+  const scanFrames = () => {
+    const tick = () => {
+      const video = videoRef.current;
+      const canvas = canvasRef.current;
+      if (video && canvas && video.readyState === video.HAVE_ENOUGH_DATA) {
+        const w = video.videoWidth;
+        const h = video.videoHeight;
+        if (w && h) {
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d', { willReadFrequently: true });
+          if (ctx) {
+            ctx.drawImage(video, 0, 0, w, h);
+            const image = ctx.getImageData(0, 0, w, h);
+            const code = jsQR(image.data, w, h, { inversionAttempts: 'dontInvert' });
+            if (code?.data) {
+              stopCamera();
+              onResult(code.data);
+              return;
+            }
+          }
+        }
+      }
+      rafRef.current = window.requestAnimationFrame(tick);
+    };
+    rafRef.current = window.requestAnimationFrame(tick);
   };
 
   return (
-    <Modal open={open} onClose={onClose}>
+    <Modal open={open} onClose={() => { stopCamera(); onClose(); }}>
       <div className="p-5 space-y-4">
         <div className="flex items-center gap-2">
           <ScanLine className="text-forest-600" size={20} />
@@ -37,25 +88,43 @@ export function QrScannerModal({ open, expectedCode, onResult, onClose }: QrScan
         </div>
 
         <div className="relative h-52 rounded-2xl bg-slate-900 overflow-hidden">
-          <div className="absolute inset-0 opacity-30 bg-[radial-gradient(circle_at_30%_30%,#3d7d60_0%,transparent_50%),radial-gradient(circle_at_70%_70%,#24503e_0%,transparent_50%)]" />
-          <div className="absolute inset-0 flex items-center justify-center">
-            <div className="relative h-28 w-28">
-              <div className={`absolute inset-0 rounded-xl border-2 border-white/80 ${simulating ? 'animate-pulse' : ''}`} />
-              <div className={`absolute left-0 right-0 h-0.5 bg-forest-400 shadow-[0_0_12px_#5d9b7c] ${simulating ? 'animate-pulse' : 'animate-[slide-up_1.2s_ease-in-out_infinite_alternate]'}`} />
+          <video
+            ref={videoRef}
+            playsInline
+            muted
+            className={`absolute inset-0 w-full h-full object-cover ${cameraOn ? '' : 'hidden'}`}
+          />
+          {!cameraOn && (
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-white/60">
+              <CameraOff size={28} />
+              <p className="text-xs px-6 text-center">
+                {cameraError ?? 'Наведите камеру на QR-код контрагента'}
+              </p>
             </div>
-          </div>
-          <p className="absolute bottom-3 inset-x-0 text-center text-xs text-white/70">
-            {simulating ? 'Распознаём код…' : 'Наведите камеру на QR-код контрагента'}
-          </p>
+          )}
+          {cameraOn && (
+            <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+              <div className="h-32 w-32 rounded-xl border-2 border-white/80 shadow-[0_0_0_9999px_rgba(0,0,0,0.35)]" />
+            </div>
+          )}
+          <canvas ref={canvasRef} className="hidden" />
         </div>
 
-        <button
-          onClick={simulateScan}
-          disabled={simulating}
-          className="w-full rounded-xl bg-forest-600 px-4 py-3 text-sm font-semibold text-white shadow hover:bg-forest-700 disabled:opacity-50 transition-colors"
-        >
-          {simulating ? 'Сканирование…' : 'Сканировать (демо)'}
-        </button>
+        {!cameraOn ? (
+          <button
+            onClick={startCamera}
+            className="w-full rounded-xl bg-forest-600 px-4 py-3 text-sm font-semibold text-white shadow hover:bg-forest-700 transition-colors inline-flex items-center justify-center gap-2"
+          >
+            <Camera size={16} /> Включить камеру
+          </button>
+        ) : (
+          <button
+            onClick={stopCamera}
+            className="w-full rounded-xl bg-slate-100 px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-200 transition-colors"
+          >
+            Остановить камеру
+          </button>
+        )}
 
         <div className="rounded-xl border border-slate-200 p-3 space-y-2">
           <p className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500">

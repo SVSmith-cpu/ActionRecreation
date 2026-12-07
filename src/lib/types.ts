@@ -41,6 +41,16 @@ export interface Tariff {
   discount_to: string | null;
 }
 
+export interface TariffCategory {
+  tariff_id: string;
+  category_id: string;
+}
+
+export interface CategoryClickStat {
+  category_id: string;
+  clicks: number;
+}
+
 export interface ContractorTariff {
   id: string;
   contractor_id: string;

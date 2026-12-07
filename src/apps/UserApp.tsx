@@ -45,6 +45,25 @@ export function UserApp({ onEnterAdmin, onEnterContractor }: UserAppProps) {
   const categoryDragRef = useRef({ active: false, startX: 0, startScroll: 0, moved: false });
   const [privacyOpen, setPrivacyOpen] = useState(false);
   const [privacyText, setPrivacyText] = useState<AppText | null>(null);
+  const [geoStatus, setGeoStatus] = useState<'idle' | 'locating' | 'ok' | 'denied'>('idle');
+  const [userPos, setUserPos] = useState<{ lat: number; lon: number } | null>(null);
+
+  const locateUser = () => {
+    if (!('geolocation' in navigator)) { setGeoStatus('denied'); return; }
+    setGeoStatus('locating');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setUserPos({ lat: pos.coords.latitude, lon: pos.coords.longitude });
+        setGeoStatus('ok');
+      },
+      () => setGeoStatus('denied'),
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+    );
+  };
+
+  useEffect(() => {
+    locateUser();
+  }, []);
   const [profileOpen, setProfileOpen] = useState(false);
   const [changePassOpen, setChangePassOpen] = useState(false);
   const [newPass, setNewPass] = useState('');
@@ -82,9 +101,24 @@ export function UserApp({ onEnterAdmin, onEnterContractor }: UserAppProps) {
 
   const distances = useMemo(() => {
     const map: Record<string, number> = {};
-    contractors.forEach((c, i) => { map[c.id] = ((i * 7) % 19) + 1.4; });
+    if (userPos) {
+      const toRad = (deg: number) => (deg * Math.PI) / 180;
+      contractors.forEach((c) => {
+        let min = Number.POSITIVE_INFINITY;
+        services.forEach((s) => {
+          if (s.contractor_id !== c.id || s.lat === null || s.lon === null) return;
+          const dLat = toRad(s.lat - userPos.lat);
+          const dLon = toRad(s.lon - userPos.lon);
+          const a =
+            Math.sin(dLat / 2) ** 2 +
+            Math.cos(toRad(userPos.lat)) * Math.cos(toRad(s.lat)) * Math.sin(dLon / 2) ** 2;
+          min = Math.min(min, 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+        });
+        map[c.id] = Number.isFinite(min) ? min : 999;
+      });
+    }
     return map;
-  }, [contractors]);
+  }, [contractors, services, userPos]);
 
   const visibleCategories = useMemo(() => {
     const serviceCategoryIds = new Set(
@@ -219,9 +253,26 @@ export function UserApp({ onEnterAdmin, onEnterContractor }: UserAppProps) {
           onClick={() => setRadiusOpen(true)}
           className="mt-4 w-full flex items-center justify-between rounded-xl bg-white/10 px-3.5 py-2.5 hover:bg-white/15 transition-colors"
         >
-          <span className="text-sm">{t('searchRadius', lang)}: <b>{radius} {t('searchRadiusKm', lang)}</b></span>
-          <span className="text-xs text-forest-200">{t('menuSearchRadius', lang)} ▾</span>
+          <span className="text-sm">
+            {t('searchRadius', lang)}: <b>{radius} {t('searchRadiusKm', lang)}</b>
+          </span>
+          <span className="text-xs text-forest-200">
+            {geoStatus === 'locating'
+              ? 'Определяем локацию…'
+              : geoStatus === 'denied'
+                ? 'Локация недоступна'
+                : '▲ Ваша локация учтена'}
+            {' '}{t('menuSearchRadius', lang)} ▾
+          </span>
         </button>
+        {geoStatus === 'denied' && (
+          <button
+            onClick={locateUser}
+            className="mt-2 w-full rounded-xl bg-amber-500/90 px-3.5 py-2 text-xs font-semibold text-white hover:bg-amber-500 transition-colors"
+          >
+            Включить определение локации — без неё радиус не работает
+          </button>
+        )}
       </header>
 
       {/* Categories scroll row */}

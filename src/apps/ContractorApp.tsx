@@ -4,7 +4,7 @@ import {
   Check, Clock, Phone, Info, Upload, Menu,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
-import type { AppSettings, AppText, Category, Contractor, ContractorTariff, Service, Tariff } from '@/lib/types';
+import type { AppSettings, AppText, Category, Contractor, ContractorTariff, Service, Tariff, TariffCategory } from '@/lib/types';
 import { ratingValue } from '@/lib/types';
 import { Modal } from '@/components/Modal';
 import { Stars } from '@/components/Stars';
@@ -40,6 +40,7 @@ export function ContractorApp({ onEnterAdmin, onBack }: ContractorAppProps) {
   const [categories, setCategories] = useState<Category[]>([]);
   const [tariffs, setTariffs] = useState<Tariff[]>([]);
   const [subs, setSubs] = useState<ContractorTariff[]>([]);
+  const [tariffCats, setTariffCats] = useState<TariffCategory[]>([]);
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const [editOpen, setEditOpen] = useState(false);
   const [editing, setEditing] = useState<typeof emptyService & { id?: string }>(emptyService);
@@ -58,12 +59,17 @@ export function ContractorApp({ onEnterAdmin, onBack }: ContractorAppProps) {
   const myServices = services.filter((s) => s.contractor_id === me?.id);
   const mySub = subs.filter((s) => s.contractor_id === me?.id).sort((a, b) => b.payment_date.localeCompare(a.payment_date))[0] ?? null;
   const myTariff = mySub ? tariffs.find((t) => t.id === mySub.tariff_id) ?? null : null;
-  const limitReached = myTariff ? myServices.length >= myTariff.max_services : myServices.length >= 1;
+  const myTariffExpired = mySub?.paid_until ? daysUntil(mySub.paid_until) !== null && daysUntil(mySub.paid_until)! <= 0 : false;
+  const myTariffCats = myTariff ? tariffCats.filter((tc) => tc.tariff_id === myTariff.id).map((tc) => tc.category_id) : [];
+  const myAllowedCats = myTariffCats.length === 0 ? categories.map((c) => c.id) : myTariffCats;
+  const limitReached = myTariffExpired
+    ? true
+    : myTariff ? myServices.length >= myTariff.max_services : myServices.length >= 1;
 
   useEffect(() => {
     (async () => {
       setLoading(true);
-      const [contractor, cats, tfs, subs, svcs, s] = await Promise.all([
+      const [contractor, cats, tfs, subs, svcs, s, tcats] = await Promise.all([
         profile?.id
           ? supabase.from('contractors').select('*').eq('user_id', profile.id).maybeSingle()
           : Promise.resolve({ data: null }),
@@ -72,6 +78,7 @@ export function ContractorApp({ onEnterAdmin, onBack }: ContractorAppProps) {
         supabase.from('contractor_tariffs').select('*, tariffs(*)').order('payment_date'),
         supabase.from('services').select('*, categories(*)').order('created_at'),
         supabase.from('app_settings').select('*').eq('id', 1).maybeSingle(),
+        supabase.from('tariff_categories').select('*'),
       ]);
       const c = contractor.data as Contractor | null;
       setMe(c);
@@ -79,6 +86,7 @@ export function ContractorApp({ onEnterAdmin, onBack }: ContractorAppProps) {
       setCategories(cats.data ?? []);
       setTariffs(tfs.data ?? []);
       setSubs((subs.data ?? []) as unknown as ContractorTariff[]);
+      setTariffCats((tcats.data ?? []) as unknown as TariffCategory[]);
       setServices((svcs.data ?? []) as unknown as Service[]);
       if (s.data) setSettings(s.data as AppSettings);
       setLoading(false);
@@ -235,7 +243,9 @@ export function ContractorApp({ onEnterAdmin, onBack }: ContractorAppProps) {
                     </div>
                     {limitReached && (
                       <p className="mt-2 rounded-xl bg-amber-100 border border-amber-200 px-3 py-2 text-xs text-amber-800">
-                        Достигнут лимит услуг тарифа. Приобретите тариф выше во вкладке «Тариф».
+                        {myTariffExpired
+                          ? 'Срок действия тарифа истёк: доступна только одна услуга. Продлите тариф во вкладке «Тариф».'
+                          : 'Достигнут лимит услуг тарифа. Приобретите тариф выше во вкладке «Тариф».'}
                       </p>
                     )}
                   </>
@@ -310,7 +320,9 @@ export function ContractorApp({ onEnterAdmin, onBack }: ContractorAppProps) {
             </div>
             {limitReached && (
               <p className="rounded-xl bg-amber-100 border border-amber-200 px-3 py-2 text-xs text-amber-800">
-                Лимит тарифа «{myTariff?.name ?? 'Бессрочный'}»: {myTariff?.max_services ?? 1} услуг(и). Приобретите тариф выше.
+                {myTariffExpired
+                  ? 'Срок действия тарифа истёк: добавление услуг недоступно. Продлите тариф.'
+                  : `Лимит тарифа «${myTariff?.name ?? 'Бессрочный'}»: ${myTariff?.max_services ?? 1} услуг(и). Приобретите тариф выше.`}
               </p>
             )}
             {myServices.map((s) => {
@@ -383,7 +395,15 @@ export function ContractorApp({ onEnterAdmin, onBack }: ContractorAppProps) {
                   <p className="text-sm font-bold text-amber-600">{tf.price_per_month === 0 ? '0 ₽' : `${tf.price_per_month.toLocaleString('ru-RU')} ₽/мес`}</p>
                 </div>
                 <p className="mt-1 text-xs text-slate-400 line-clamp-2">{tf.description}</p>
-                <p className="mt-2 text-[11px] text-slate-500">Услуг: {tf.max_services}{tf.unlimited ? ' · бессрочный' : ''}</p>
+                <p className="mt-2 text-[11px] text-slate-500">
+                  Услуг: {tf.max_services}{tf.unlimited ? ' · бессрочный' : ''}
+                  {(() => {
+                    const cats = tariffCats.filter((tc) => tc.tariff_id === tf.id);
+                    if (cats.length === 0) return '';
+                    const names = cats.map((tc) => categories.find((c) => c.id === tc.category_id)?.name).filter(Boolean).join(', ');
+                    return ` · Категории: ${names}`;
+                  })()}
+                </p>
               </button>
             ))}
           </div>
@@ -407,8 +427,11 @@ export function ContractorApp({ onEnterAdmin, onBack }: ContractorAppProps) {
           </div>
           <input value={editing.time_range} onChange={(e) => setEditing((s) => ({ ...s, time_range: e.target.value }))} placeholder="Время: 09:00 - 18:00" className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-amber-500" />
           <select value={editing.category_id} onChange={(e) => setEditing((s) => ({ ...s, category_id: e.target.value }))} className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-amber-500">
-            {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            {categories.filter((c) => myAllowedCats.includes(c.id)).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
+          {myTariffCats.length > 0 && (
+            <p className="text-[11px] text-slate-400">Ваш тариф разрешает только выбранные администратором категории.</p>
+          )}
 
           {/* Image upload */}
           <div className="rounded-xl border border-slate-200 p-3 space-y-2">

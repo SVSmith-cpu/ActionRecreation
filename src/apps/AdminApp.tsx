@@ -4,7 +4,7 @@ import {
   Pencil, FileText, Menu, XCircle, Phone,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
-import type { AppSettings, AppText, Category, Contractor, ContractorTariff, Profile, Service, Tariff } from '@/lib/types';
+import type { AppSettings, AppText, Category, CategoryClickStat, Contractor, ContractorTariff, Profile, Service, Tariff, TariffCategory } from '@/lib/types';
 import { getUserKey, ratingValue } from '@/lib/types';
 import { Modal } from '@/components/Modal';
 import { InstructionModal } from '@/components/InstructionModal';
@@ -52,12 +52,14 @@ export function AdminApp({ onBack }: AdminAppProps) {
   const [categories, setCategories] = useState<Category[]>([]);
   const [catEdit, setCatEdit] = useState<{ id?: string; name: string; icon: string; sort_order: number } | null>(null);
   const [subs, setSubs] = useState<ContractorTariff[]>([]);
+  const [tariffCats, setTariffCats] = useState<TariffCategory[]>([]);
+  const [catClicks, setCatClicks] = useState<CategoryClickStat[]>([]);
   const [users, setUsers] = useState<Profile[]>([]);
   const [appTexts, setAppTexts] = useState<AppText[]>([]);
   const [textEdit, setTextEdit] = useState<AppText | null>(null);
   const [detail, setDetail] = useState<Contractor | null>(null);
   const [serviceDetail, setServiceDetail] = useState<Service | null>(null);
-  const [tariffEdit, setTariffEdit] = useState<typeof emptyTariff & { id?: string } | null>(null);
+  const [tariffEdit, setTariffEdit] = useState<typeof emptyTariff & { id?: string; category_ids?: string[] } | null>(null);
   const [payOpen, setPayOpen] = useState(false);
   const [payForm, setPayForm] = useState({ tariff_id: '', amount: 0, months: 1 });
   const [loading, setLoading] = useState(true);
@@ -75,7 +77,7 @@ export function AdminApp({ onBack }: AdminAppProps) {
   const [accountBusy, setAccountBusy] = useState(false);
 
   const load = async () => {
-    const [s, cons, svcs, tfs, subsR, cats, usrs, texts] = await Promise.all([
+    const [s, cons, svcs, tfs, subsR, cats, usrs, texts, tcats, clicks] = await Promise.all([
       supabase.from('app_settings').select('*').eq('id', 1).maybeSingle(),
       supabase.from('contractors').select('*').order('company_name'),
       supabase.from('services').select('*, contractors(*), categories(*)').order('created_at'),
@@ -84,6 +86,8 @@ export function AdminApp({ onBack }: AdminAppProps) {
       supabase.from('categories').select('*').order('sort_order'),
       supabase.from('profiles').select('*').order('created_at'),
       supabase.from('app_texts').select('*'),
+      supabase.from('tariff_categories').select('*'),
+      supabase.from('category_clicks').select('category_id'),
     ]);
     setCategories(cats.data ?? []);
     if (s.data) {
@@ -96,6 +100,11 @@ export function AdminApp({ onBack }: AdminAppProps) {
     setSubs((subsR.data ?? []) as unknown as ContractorTariff[]);
     setUsers(usrs.data ?? []);
     setAppTexts(texts.data ?? []);
+    setTariffCats((tcats.data ?? []) as unknown as TariffCategory[]);
+    const clickRows = (clicks.data ?? []) as unknown as { category_id: string }[];
+    const counts = new Map<string, number>();
+    clickRows.forEach((row) => counts.set(row.category_id, (counts.get(row.category_id) ?? 0) + 1));
+    setCatClicks([...counts.entries()].map(([category_id, clicks]) => ({ category_id, clicks })));
     setLoading(false);
   };
 
@@ -175,12 +184,21 @@ export function AdminApp({ onBack }: AdminAppProps) {
       status: tariffEdit.status, discount_percent: Number(tariffEdit.discount_percent) || 0,
       discount_from: tariffEdit.discount_from || null, discount_to: tariffEdit.discount_to || null,
     };
-    if (tariffEdit.id) {
-      await supabase.from('tariffs').update(payload).eq('id', tariffEdit.id);
-      setTariffs((l) => l.map((t) => (t.id === tariffEdit.id ? { ...t, ...payload } : t)));
+    let tariffId = tariffEdit.id;
+    if (tariffId) {
+      await supabase.from('tariffs').update(payload).eq('id', tariffId);
+      setTariffs((l) => l.map((t) => (t.id === tariffId ? { ...t, ...payload } : t)));
     } else {
       const { data } = await supabase.from('tariffs').insert(payload).select().single();
-      if (data) setTariffs((l) => [...l, data as Tariff]);
+      if (!data) return;
+      tariffId = (data as Tariff).id;
+      setTariffs((l) => [...l, data as Tariff]);
+    }
+    if (tariffId) {
+      await supabase.from('tariff_categories').delete().eq('tariff_id', tariffId);
+      const rows = (tariffEdit.category_ids ?? []).map((category_id) => ({ tariff_id: tariffId, category_id }));
+      if (rows.length > 0) await supabase.from('tariff_categories').insert(rows);
+      setTariffCats((l) => [...l.filter((tc) => tc.tariff_id !== tariffId), ...rows]);
     }
     setTariffEdit(null);
   };
@@ -479,13 +497,13 @@ export function AdminApp({ onBack }: AdminAppProps) {
         {tab === 'tariffs' && (
           <div className="space-y-3 animate-fade-in">
             {isSA && (
-              <button onClick={() => setTariffEdit({ ...emptyTariff })}
+              <button onClick={() => setTariffEdit({ ...emptyTariff, category_ids: [] })}
                 className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 text-sm font-semibold text-white shadow hover:bg-emerald-700 transition-colors">
                 <Plus size={16} /> Добавить тариф
               </button>
             )}
             {tariffs.map((tf) => (
-              <button key={tf.id} onClick={() => isSA && setTariffEdit({ id: tf.id, name: tf.name, description: tf.description, price_per_month: tf.price_per_month, yearly_prepay: tf.yearly_prepay, unlimited: tf.unlimited, max_services: tf.max_services, valid_from: tf.valid_from ?? '', valid_to: tf.valid_to ?? '', status: tf.status, discount_percent: tf.discount_percent, discount_from: tf.discount_from ?? '', discount_to: tf.discount_to ?? '' })}
+              <button key={tf.id} onClick={() => isSA && setTariffEdit({ id: tf.id, name: tf.name, description: tf.description, price_per_month: tf.price_per_month, yearly_prepay: tf.yearly_prepay, unlimited: tf.unlimited, max_services: tf.max_services, valid_from: tf.valid_from ?? '', valid_to: tf.valid_to ?? '', status: tf.status, discount_percent: tf.discount_percent, discount_from: tf.discount_from ?? '', discount_to: tf.discount_to ?? '', category_ids: tariffCats.filter((tc) => tc.tariff_id === tf.id).map((tc) => tc.category_id) })}
                 className="w-full rounded-2xl bg-white p-4 text-left shadow-sm ring-1 ring-slate-900/5 hover:shadow-md transition-shadow">
                 <div className="flex items-center justify-between">
                   <p className="text-sm font-bold text-slate-900">{tf.name}</p>
@@ -493,7 +511,12 @@ export function AdminApp({ onBack }: AdminAppProps) {
                     {tf.status === 'active' ? 'действующий' : tf.status === 'upcoming' ? 'будущий' : 'архив'}
                   </span>
                 </div>
-                <p className="mt-1 text-xs text-slate-500">{tf.price_per_month === 0 ? '0 ₽/мес' : `${tf.price_per_month.toLocaleString('ru-RU')} ₽/мес`}{tf.unlimited ? ' · бессрочный' : ''} · услуг: {tf.max_services}</p>
+                <p className="mt-1 text-xs text-slate-500">{tf.price_per_month === 0 ? '0 ₽/мес' : `${tf.price_per_month.toLocaleString('ru-RU')} ₽/мес`}{tf.unlimited ? ' · бессрочный' : ''} · услуг: {tf.max_services}{(() => {
+                  const cats = tariffCats.filter((tc) => tc.tariff_id === tf.id);
+                  if (cats.length === 0) return '';
+                  const names = cats.map((tc) => categories.find((c) => c.id === tc.category_id)?.name).filter(Boolean).join(', ');
+                  return ` · Категории: ${names}`;
+                })()}</p>
               </button>
             ))}
           </div>
@@ -508,6 +531,37 @@ export function AdminApp({ onBack }: AdminAppProps) {
                 <Plus size={16} /> Добавить категорию
               </button>
             )}
+            <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-900/5">
+              <p className="text-sm font-bold text-slate-900">Статистика выбора категорий</p>
+              <p className="mt-0.5 text-xs text-slate-400">Сколько раз пользователи открывали каждую категорию</p>
+              <div className="mt-3 space-y-2">
+                {(() => {
+                  const total = catClicks.reduce((sum, c) => sum + c.clicks, 0);
+                  const ranked = categories
+                    .map((c) => ({ ...c, clicks: catClicks.find((s) => s.category_id === c.id)?.clicks ?? 0 }))
+                    .sort((a, b) => b.clicks - a.clicks);
+                  if (total === 0) {
+                    return <p className="text-xs text-slate-400">Пока нет данных — статистика появится после первых переходов в категории.</p>;
+                  }
+                  return ranked.map((c) => (
+                    <div key={c.id} className="flex items-center gap-2">
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
+                        {categoryIcon(c.icon, 'h-3.5 w-3.5')}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="truncate text-xs font-medium text-slate-700">{c.name}</p>
+                          <span className="shrink-0 text-[11px] font-semibold text-slate-500">{c.clicks} ({total > 0 ? Math.round((c.clicks / total) * 100) : 0}%)</span>
+                        </div>
+                        <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                          <div className="h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${total > 0 ? (c.clicks / total) * 100 : 0}%` }} />
+                        </div>
+                      </div>
+                    </div>
+                  ));
+                })()}
+              </div>
+            </div>
             {categories.map((c) => (
               <div key={c.id} className="flex items-center gap-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-900/5">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
@@ -760,6 +814,31 @@ export function AdminApp({ onBack }: AdminAppProps) {
               <option value="upcoming">Будущий</option>
               <option value="archived">Архивный</option>
             </select>
+            <div className="rounded-xl border border-slate-200 p-3">
+              <p className="text-xs font-semibold text-slate-500">Разрешённые категории услуг</p>
+              <p className="mt-0.5 text-[11px] text-slate-400">Если ничего не выбрано — разрешены все категории</p>
+              <div className="mt-2 grid grid-cols-2 gap-1.5">
+                {categories.map((c) => {
+                  const checked = tariffEdit.category_ids?.includes(c.id) ?? false;
+                  return (
+                    <label key={c.id} className="inline-flex items-center gap-2 rounded-lg bg-slate-50 px-2 py-1.5 text-xs text-slate-700">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={(e) => setTariffEdit((t) => t && {
+                          ...t,
+                          category_ids: e.target.checked
+                            ? [...(t.category_ids ?? []), c.id]
+                            : (t.category_ids ?? []).filter((id) => id !== c.id),
+                        })}
+                        className="h-3.5 w-3.5 accent-emerald-600"
+                      />
+                      {c.name}
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
             <button onClick={saveTariff} className="w-full rounded-xl bg-emerald-600 py-3 text-sm font-semibold text-white hover:bg-emerald-700 transition-colors">Сохранить тариф</button>
           </div>
         )}
