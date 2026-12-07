@@ -17,35 +17,32 @@
 - Cabinet navigation: sections switch only via side menu (hamburger); no horizontal tab rows in cabinets.
 - Horizontal category ribbon: arrows auto-disable at scroll edges; drag-to-scroll on touch, swipe on mobile; drag does not select a category.
 - QR scan modal: live camera preview with «Включить камеру» button, auto-recognition triggers validation, manual code entry kept as fallback. Camera requires HTTPS.
-- Geolocation status shown in header («Ваша локация учтена», «Определяем локацию…», denied warning with re-request button). If permission denied, services shown without radius filter (avoid empty app).
+- Geolocation status shown in header; if permission denied, services shown without radius filter (avoid empty app).
 - Expired-tariff state in cabinet: warning «Срок действия тарифа истёк» and blocked add-service action.
-- Tariff editor: «Разрешённые категории» checkbox list (empty = all allowed); contractor service form shows only allowed categories; allowed list visible in contractor's tariff card.
-- Admin «Категории Услуг» tab includes «Статистика выбора категорий»: per-category open counts with percentages, bar visualization, sorted by popularity.
-- Screens: role selection, контрагент cabinet, admin panel, QR scan modal, service evaluation with error messaging, category browse/listing, contractor detail card with services list, service detail card.
+- Tariff editor: «Разрешённые категории» checkbox list (empty = all allowed); contractor service form shows only allowed categories.
+- Admin «Категории Услуг» tab includes «Статистика выбора категорий»: per-category counts with percentages, bar visualization, sorted by popularity.
+- Tariff purchase modal: yearly tariffs show «Итого за год» (monthly × 12) including in the «Приобрести» button; monthly tariffs get a month-count picker (default 1) with live-recalculated total in the button. Active discount renders struck-through original price, percent, and discounted total; payment modal (СБП) shows breakdown («цена × месяцев − скидка»), total, and payment phone.
+- Admin tariff editor: «Скидка» section (percent + date window «с»/«по») plus a live calculation block (monthly with discount, yearly with/without discount, savings); warning shown if discount dates are not currently in effect.
 
 ## Decisions, constraints & rationale
 
 - Terminology: «Контрагент» app-wide.
 - Side menu is sole cabinet navigation.
-- QR scanning uses a real camera library (installed via package).
-- Geo-radius uses real device coordinates; per-service distance computed from coordinates; map «указать на карте» picking is wired to actual coordinates.
-- Expired-tariff blocking is enforced server-side via RLS policy (not bypassable by direct DB queries); expired contractor's services: users see only the single newest service (deterministic tie-break by id when timestamps equal). Demo data caveat: all demo services share one timestamp — sorting must handle ties.
-- RLS policy lesson: overly complex policies cause recursion issues — moved "expired contractors" calculation into a separate non-recursive SQL helper function.
-- Tariffs↔categories binding: `tariff_categories` table already existed in DB with correct rights — no migration needed. Enforcement also server-side (users don't see services in non-tariff categories).
-- Category click statistics stored in `category_clicks` table.
-- Backend: Supabase (PostgreSQL, Auth, RLS, SQL functions, Storage, Edge Functions). Arrays used for photos/discount days.
-- Deployment guidance given: managed Supabase + static build (Nginx, HTTPS) is simplest; self-hosted Supabase via Docker possible but self-administered; bare PostgreSQL insufficient; MySQL rejected (Supabase runs on PostgreSQL).
-- Framework: Vite + React (JSX), Tailwind, Lucide icons, `@/` alias. Global constraints live in `.bolt/prompt`.
-- Build and type-check must pass after changes.
+- QR scanning uses a real camera library; geo-radius uses real device coordinates; map picking wired to actual coordinates.
+- Expired-tariff blocking enforced server-side via RLS (non-recursive SQL helper function avoids policy recursion). Expired contractor's services: users see only the single newest service (tie-break by id; demo data shares one timestamp).
+- Tariffs↔categories binding via existing `tariff_categories` table; enforcement also server-side. Category click statistics in `category_clicks` table.
+- Discount data: percent and date window stored on tariff; admin discount settings recalculate live; annual total = monthly × 12 for yearly tariffs; monthly tariffs priced per selected month count (default 1).
+- Backend: Supabase (PostgreSQL, Auth, RLS, SQL functions, Storage, Edge Functions); arrays for photos/discount days.
+- Deployment guidance: managed Supabase + static build (Nginx, HTTPS) simplest; self-hosted via Docker possible; MySQL rejected.
+- Framework: Vite + React (JSX), Tailwind, Lucide icons, `@/` alias. Global constraints live in `.bolt/prompt`. Build and type-check must pass after changes.
 
 ## Open questions & assumptions
 
-- Deployment decision pending (managed vs self-hosted Supabase vs bare PostgreSQL).
-- Full role/permission matrix not yet confirmed.
+- Deployment decision pending (managed vs self-hosted Supabase).
+- Full role/permission matrix not yet confirmed; admin panel scope beyond «Контрагенты» undecided.
 - Whether terms like «Заказчик», «Услуга» need standardisation.
-- Exact scope of admin panel sections beyond «Контрагенты».
 - Whether language preference persists across sessions.
-- Whether app is native Android or web-wrapped (summary says Android; stack is Vite+React web).
+- Native Android vs web-wrapped unclear (stack is Vite+React web).
 - Contractor service list: filtering/sorting/pagination for many services undecided.
-- Remaining unimplemented features require external services: push notifications, Yandex auth, self-hosted image storage.
+- Remaining features need external services: push notifications, Yandex auth, self-hosted image storage.
 - Local camera/QR testing requires HTTPS; verify camera UX on real devices.
