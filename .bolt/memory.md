@@ -3,7 +3,8 @@
 ## Product intent & audience
 
 - Business app for discovering nearby outdoor services; three role-based interfaces: User, Контрагент (contractor/service provider), and Administrator.
-- Core flows: role selection, контрагент cabinet, admin panel, QR-code scanning (rating), location-based search with radius, service management, tiered subscription plans, category statistics.
+- Core flows: контрагент cabinet, admin panel, QR-code scanning (rating), location-based search with radius, service management, tiered subscription plans, category statistics.
+- Architecture: three apps — UserApp, ContractorApp, AdminApp (`src/apps/`) — dispatched by a root App (`src/App.tsx`).
 - Supported UI languages: Russian (primary), English, Chinese (ZH).
 
 ## Brand personality & voice
@@ -13,6 +14,7 @@
 
 ## Visual design & UX direction
 
+- **No role-selection screen (RolePicker removed as unused).** Root App is an invisible dispatcher: admin login → admin panel, contractor login → cabinet, everyone else (incl. logged-out) → User interface. Role determined automatically from auth state, never by manual choice.
 - Language selector: compact header dropdown showing only current flag; flags for Russia, UK, China (no RU/EN/ZH codes).
 - Cabinet navigation: sections switch only via side menu (hamburger); no horizontal tab rows in cabinets.
 - Horizontal category ribbon: arrows auto-disable at scroll edges; drag-to-scroll on touch, swipe on mobile; drag does not select a category.
@@ -27,6 +29,7 @@
 ## Decisions, constraints & rationale
 
 - Terminology: «Контрагент» app-wide.
+- RolePicker removed as unused; root App retained as role dispatcher based on auth state — explicitly documented in `docs/REBUILD_FROM_ZERO.md` to avoid the misleading phrase «с выбором роли».
 - Side menu is sole cabinet navigation.
 - QR scanning uses a real camera library; geo-radius uses real device coordinates; map picking wired to actual coordinates.
 - Expired-tariff blocking enforced server-side via RLS (non-recursive SQL helper function avoids policy recursion). Expired contractor's services: users see only the single newest service (tie-break by id; demo data shares one timestamp).
